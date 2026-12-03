@@ -1,3 +1,9 @@
+/**
+ * Built-in settings plugin (order 10).
+ *
+ * Runs before the audio plugin so volume settings are available on setup.
+ */
+
 import type { Plugin } from '@rose/plugin-sdk';
 import { SettingsServiceToken } from '@rose/plugin-sdk';
 import { SettingsServiceImpl } from './settings-service';

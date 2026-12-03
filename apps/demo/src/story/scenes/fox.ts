@@ -1,3 +1,7 @@
+/**
+ * Fox scene: the taming choice sets `tamed`, which changes the ending lines.
+ */
+
 import type { SourceCommand } from '@rose/bootstrap-web';
 
 export const foxScene: SourceCommand[] = [

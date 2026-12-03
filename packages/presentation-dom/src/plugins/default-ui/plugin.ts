@@ -1,3 +1,10 @@
+/**
+ * Default UI plugin (order 90).
+ *
+ * Adds the quick bar, the save/settings/history modal, and toast messages.
+ * It only talks to the runtime through services, commands, and hooks.
+ */
+
 import type { GameSettings, Plugin, RuntimeModes, SaveSlotInfo } from '@rose/plugin-sdk';
 import { HistoryServiceToken, SaveServiceToken, SettingsServiceToken } from '@rose/plugin-sdk';
 import { clear, el } from '../../dom/dom';
@@ -18,6 +25,7 @@ function formatTime(timestamp: number): string {
   return `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+/** Buttons must be marked as UI so clicks do not advance the story. */
 function button(label: string, className: string, onClick: () => void): HTMLButtonElement {
   const element = el('button', {
     className,
@@ -44,8 +52,10 @@ export function createDefaultUiPlugin(): Plugin {
       const clock = context.host.clock;
 
       let modes: RuntimeModes = { auto: false, skip: false };
+      // Async renders use a token so a slow response cannot overwrite a newer tab.
       let renderToken = 0;
 
+      // Quick bar: auto, skip, and menu. It appears when the story starts.
       const quickbar = el('div', {
         className: 'lp-quickbar',
         dataset: { lpUi: 'true' },
@@ -66,6 +76,7 @@ export function createDefaultUiPlugin(): Plugin {
       const toasts = el('div', { className: 'lp-toasts', dataset: { lpUi: 'true' } });
       uiLayer.appendChild(toasts);
 
+      /** Shows a short-lived message at the top of the stage. */
       const toast = (message: string): void => {
         const node = el('div', { className: 'lp-toast', text: message });
         toasts.appendChild(node);
@@ -136,6 +147,7 @@ export function createDefaultUiPlugin(): Plugin {
         void renderSave(++renderToken);
       };
 
+      /** Loads slot metadata, then rebuilds the save tab. */
       const renderSave = async (token: number): Promise<void> => {
         clear(content);
         content.appendChild(el('h3', { className: 'lp-panel-title', text: '存档' }));
@@ -220,6 +232,7 @@ export function createDefaultUiPlugin(): Plugin {
         }
       };
 
+      /** Builds one labeled slider row. */
       const rangeSetting = (
         label: string,
         value: number,
@@ -255,6 +268,7 @@ export function createDefaultUiPlugin(): Plugin {
         return row;
       };
 
+      /** Settings changes are applied immediately and persisted by the service. */
       const renderSettings = (): void => {
         clear(content);
         content.appendChild(el('h3', { className: 'lp-panel-title', text: '设置' }));
@@ -331,6 +345,7 @@ export function createDefaultUiPlugin(): Plugin {
         content.appendChild(muteRow);
       };
 
+      /** Shows the most recent lines, newest at the bottom. */
       const renderHistory = (): void => {
         clear(content);
         const head = el('div', { className: 'lp-panel-head' });
@@ -366,6 +381,7 @@ export function createDefaultUiPlugin(): Plugin {
         list.scrollTop = list.scrollHeight;
       };
 
+      /** Escape closes the modal; Tab is kept inside it while open. */
       const onModalKey = (event: KeyboardEvent): void => {
         event.stopPropagation();
         if (event.key === 'Escape') {
@@ -389,6 +405,7 @@ export function createDefaultUiPlugin(): Plugin {
         }
       };
 
+      /** Disables click-to-advance while the modal is open. */
       const openModal = (): void => {
         backdrop.hidden = false;
         input?.setEnabled(false);
@@ -396,6 +413,7 @@ export function createDefaultUiPlugin(): Plugin {
         closeButton.focus();
       };
 
+      /** Invalidates pending async renders and restores input. */
       const closeModal = (): void => {
         renderToken += 1;
         backdrop.hidden = true;
@@ -408,6 +426,7 @@ export function createDefaultUiPlugin(): Plugin {
       });
       modal.addEventListener('keydown', onModalKey);
 
+      // Runtime events keep the quick bar and toasts in sync with the run.
       context.track(
         context.hooks.on('mode:change', (payload) => renderModes(payload as RuntimeModes)),
       );

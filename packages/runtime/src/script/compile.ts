@@ -1,3 +1,11 @@
+/**
+ * Story compiler.
+ *
+ * The compiler validates authoring input, flattens nested control flow into a
+ * single instruction array per scene, resolves jump/call targets, and records
+ * a fingerprint for save compatibility checks.
+ */
+
 import { cloneJson, type JsonValue } from '@rose/plugin-sdk';
 import type {
   AssetManifest,
@@ -20,11 +28,15 @@ import type {
 } from './ir';
 import { StoryCompileError } from './ir';
 
+// Audio commands are compiled to generic `command` instructions and handled by the audio plugin.
 const BUILTIN_COMMANDS = new Set(['audio.bgm', 'audio.se', 'audio.voice', 'audio.stop']);
+
+// Reject names that could interfere with object prototypes when used as variables.
 const RESERVED_VARIABLES = new Set(['__proto__', 'prototype', 'constructor']);
 
 type TargetRef = { kind: 'scene'; scene: string } | { kind: 'label'; scene: string; label: string };
 
+// Jump targets are emitted with a placeholder and patched after all scenes are built.
 interface TargetFixup {
   instruction: { target: ResolvedTarget };
   ref: TargetRef;
@@ -53,6 +65,7 @@ function isValidVariableName(name: string): boolean {
   return /^[A-Za-z_][A-Za-z0-9_]*$/.test(name) && !RESERVED_VARIABLES.has(name);
 }
 
+/** Serializes with sorted keys so logically equal sources get equal fingerprints. */
 function stableStringify(value: unknown): string {
   if (value === null || typeof value !== 'object') return JSON.stringify(value) ?? 'null';
   if (Array.isArray(value)) return `[${value.map(stableStringify).join(',')}]`;
@@ -61,6 +74,7 @@ function stableStringify(value: unknown): string {
   return `{${keys.map((key) => `${JSON.stringify(key)}:${stableStringify(record[key])}`).join(',')}}`;
 }
 
+/** FNV-1a hash used only to warn when a save was made with a different story. */
 function fingerprint(input: string): string {
   let hash = 0x811c9dc5;
   for (let index = 0; index < input.length; index += 1) {
@@ -82,6 +96,10 @@ function cloneCharacters(source: Record<string, unknown>): Record<string, Charac
   return result;
 }
 
+/**
+ * Compiles a story source and throws `StoryCompileError` if any error
+ * diagnostics are produced. Use `checkStory` when you only want diagnostics.
+ */
 export function compileStory(source: StorySource, options: CompileOptions = {}): CompiledStory {
   const result = compileInternal(source, options);
   const errors = result.diagnostics.filter((diagnostic) => diagnostic.severity === 'error');
@@ -91,6 +109,7 @@ export function compileStory(source: StorySource, options: CompileOptions = {}):
   return result.story;
 }
 
+/** Runs the same checks without throwing, for editor/tooling use. */
 export function checkStory(source: StorySource, options: CompileOptions = {}): Diagnostic[] {
   return compileInternal(source, options).diagnostics;
 }
@@ -100,6 +119,7 @@ function compileInternal(source: StorySource, options: CompileOptions): CompileI
   const customCommands = new Set(options.customCommands ?? []);
   const usedChoiceIds = new Set<string>();
 
+  // Diagnostics are collected instead of thrown so tooling can report all problems at once.
   const report = (
     code: string,
     message: string,
@@ -235,6 +255,7 @@ function compileInternal(source: StorySource, options: CompileOptions): CompileI
     }
   };
 
+  /** Converts a target string into a scene/label reference for later resolution. */
   const parseTarget = (
     target: Target,
     currentScene: string,
@@ -268,6 +289,7 @@ function compileInternal(source: StorySource, options: CompileOptions): CompileI
 
   const builds: SceneBuild[] = [];
 
+  // Build every scene independently, then resolve cross-scene targets below.
   for (const sceneId of sceneIds) {
     const sceneValue = scenes[sceneId];
     if (!isRecord(sceneValue)) {
@@ -407,6 +429,8 @@ function compileInternal(source: StorySource, options: CompileOptions): CompileI
         }
         case 'if': {
           checkExpr(command.cond, sceneId, [...path, 'cond']);
+          // Layout: branch | then-body | jump-over-else | else-body.
+          // The two targets are patched once the block length is known.
           const branch = emit({
             op: 'branch',
             cond: command.cond,
@@ -427,6 +451,8 @@ function compileInternal(source: StorySource, options: CompileOptions): CompileI
             emit({ op: 'end' });
             return;
           }
+          // Option bodies are inlined right after the choice instruction.
+          // Each body ends with a jump to endPc so control never falls through.
           const choicePc = instructions.length;
           const choice = emit({
             op: 'choice',
@@ -492,6 +518,7 @@ function compileInternal(source: StorySource, options: CompileOptions): CompileI
         }
         case 'jump':
         case 'call': {
+          // Targets may point at scenes or labels in other scenes, so resolution is deferred.
           const ref = parseTarget(command.to, sceneId, sceneId, [...path, 'to']);
           if (!ref) return;
           if (ref.kind === 'label' && ref.scene === sceneId) {
@@ -624,6 +651,7 @@ function compileInternal(source: StorySource, options: CompileOptions): CompileI
   const labelLookup = new Map<string, Record<string, number>>();
   for (const build of builds) labelLookup.set(build.id, build.labels);
 
+  // Second pass: every scene now exists, so cross-scene labels can be resolved.
   for (const build of builds) {
     for (const fixup of build.fixups) {
       const ref = fixup.ref;
@@ -675,6 +703,7 @@ function compileInternal(source: StorySource, options: CompileOptions): CompileI
     format: 'lp-story-ir/1',
     id: source.id,
     version: source.version,
+    // The fingerprint covers the whole source, including assets and metadata.
     fingerprint: fingerprint(stableStringify(source)),
     title: source.title,
     design,

@@ -1,3 +1,10 @@
+/**
+ * Optional WebAssembly bridge contract.
+ *
+ * V1 only defines the interface and a basic web adapter; no Rust module is
+ * shipped yet. `unsupportedWasmBridge` is used when no bridge is configured.
+ */
+
 import type { JsonValue } from './json';
 import type { CancellationToken } from './ports';
 
@@ -27,6 +34,7 @@ export class WasmUnsupportedError extends Error {
   }
 }
 
+/** Bridge that always rejects; use it when WASM is not configured. */
 export function unsupportedWasmBridge(): WasmBridge {
   return {
     async instantiate() {

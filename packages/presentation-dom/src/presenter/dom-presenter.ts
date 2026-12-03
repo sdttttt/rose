@@ -1,3 +1,10 @@
+/**
+ * DOM presenter for dialogue, choices, and waits.
+ *
+ * Runtime status flips to `waiting` while a say/choice is pending. The
+ * presenter resolves each request on input, auto/skip timers, or abort.
+ */
+
 import type {
   CancellationToken,
   ChoiceView,
@@ -46,6 +53,7 @@ const DEFAULT_PREFERENCES: PresentationPreferences = {
 };
 
 export class DomPresenter implements PresenterPort {
+  // Only one say or choice can be active at a time.
   private readonly dialogue: HTMLDivElement;
   private readonly nameplate: HTMLDivElement;
   private readonly text: HTMLDivElement;
@@ -94,6 +102,7 @@ export class DomPresenter implements PresenterPort {
     });
   }
 
+  /** Shows a line and resolves when the player advances or a timer fires. */
   say(
     line: DialogueLine,
     options: { token: CancellationToken; instant?: boolean },
@@ -142,6 +151,7 @@ export class DomPresenter implements PresenterPort {
     });
   }
 
+  /** Renders options and resolves with the selected option id. */
   choose(
     prompt: string | undefined,
     options: readonly ChoiceView[],
@@ -194,6 +204,7 @@ export class DomPresenter implements PresenterPort {
     });
   }
 
+  /** Resolves after the delay, or immediately when the token aborts. */
   wait(ms: number, token: CancellationToken): Promise<void> {
     return new Promise<void>((resolve) => {
       if (ms <= 0 || token.aborted) {
@@ -244,6 +255,7 @@ export class DomPresenter implements PresenterPort {
     this.choices.remove();
   }
 
+  /** First click finishes typing; the next click advances the line. */
   private advance(): void {
     if (this.activeChoice) return;
     const active = this.activeSay;
@@ -255,6 +267,7 @@ export class DomPresenter implements PresenterPort {
     this.finishSay('advance');
   }
 
+  /** Starts the skip/auto timer once the line has finished typing. */
   private schedule(active: ActiveSay): void {
     if (active.settled || !active.typingDone) return;
     this.clearTimers(active);
@@ -272,6 +285,7 @@ export class DomPresenter implements PresenterPort {
     }
   }
 
+  /** Settles the promise exactly once, whichever path wins the race. */
   private finishSay(outcome: SayOutcome): void {
     const active = this.activeSay;
     if (!active || active.settled) return;

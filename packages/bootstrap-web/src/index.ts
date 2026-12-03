@@ -1,3 +1,11 @@
+/**
+ * Web bootstrap: the only place where browser adapters are assembled.
+ *
+ * Compiles the story, creates the DOM presentation, builds the default web
+ * ports, and hands everything to `createRuntime`. It also wraps destroy() so
+ * the presentation is cleaned up after the runtime.
+ */
+
 import type {
   AssetSource,
   AudioBackend,
@@ -41,6 +49,7 @@ export interface CreateWebRuntimeOptions {
   databaseName?: string;
 }
 
+/** Default logger used when the app does not inject one. */
 const consoleLogger: Logger = {
   debug: (...args) => console.debug('[rose]', ...args),
   info: (...args) => console.info('[rose]', ...args),
@@ -52,6 +61,10 @@ function isCompiled(story: StoryInput): story is CompiledStory {
   return story.format === 'lp-story-ir/1';
 }
 
+/**
+ * Creates a ready-to-use runtime for a browser page.
+ * Hosts may override any port (storage, audio, clock, env, assets, wasm).
+ */
 export function createWebRuntime(options: CreateWebRuntimeOptions): Runtime {
   const compiled = isCompiled(options.story) ? options.story : compileStory(options.story);
   const clock = options.clock ?? new WebClock();
@@ -61,6 +74,8 @@ export function createWebRuntime(options: CreateWebRuntimeOptions): Runtime {
     options.storage ?? new IndexedDbStorage({ databaseName: options.databaseName ?? 'lp-runtime' });
   const audio = options.audio ?? new HtmlAudioBackend({ assets, clock });
 
+  // The presenter reads text speed and auto delay lazily, because the
+  // settings service does not exist yet when the presentation is created.
   let runtime: Runtime | undefined;
   const getPreferences = (): PresentationPreferences => {
     const settings = runtime?.services.tryGet(SettingsServiceToken)?.get();
@@ -98,6 +113,7 @@ export function createWebRuntime(options: CreateWebRuntimeOptions): Runtime {
       ...(options.wasm === undefined ? {} : { wasm: options.wasm }),
     },
     plugins,
+    // DOM-specific services are injected instead of living in the core.
     extraServices: [
       [LayerServiceToken, presentation.layers],
       [InputControlToken, presentation.input],
@@ -106,6 +122,7 @@ export function createWebRuntime(options: CreateWebRuntimeOptions): Runtime {
     logger: options.logger ?? consoleLogger,
   });
 
+  // Always tear down the DOM presentation, even if runtime teardown fails.
   const originalDestroy = runtime.destroy.bind(runtime);
   runtime.destroy = async (): Promise<void> => {
     try {

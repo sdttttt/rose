@@ -1,3 +1,10 @@
+/**
+ * Command registry used by plugin commands and built-in audio commands.
+ *
+ * Names must be unique. Unregistering is safe and only removes the handler
+ * that was registered by this call.
+ */
+
 import type { CommandHandler, CommandRegistry } from '@rose/plugin-sdk';
 
 export class CommandRegistryImpl implements CommandRegistry {
@@ -13,6 +20,7 @@ export class CommandRegistryImpl implements CommandRegistry {
     const stored = handler as CommandHandler;
     this.handlers.set(name, stored);
     return () => {
+      // Only remove if it is still the same handler.
       if (this.handlers.get(name) === stored) {
         this.handlers.delete(name);
       }

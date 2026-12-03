@@ -1,3 +1,10 @@
+/**
+ * Evaluator for the small story expression language.
+ *
+ * The evaluator is deliberately strict: arithmetic on non-numbers throws an
+ * ExpressionError instead of producing JavaScript's silent NaN results.
+ */
+
 import type { JsonValue } from '@rose/plugin-sdk';
 import type { BinaryOp, Expr } from './source';
 
@@ -8,6 +15,7 @@ export class ExpressionError extends Error {
   }
 }
 
+/** Story truthiness matches JavaScript: false, 0, '', null, undefined. */
 export function truthy(value: JsonValue | undefined): boolean {
   return Boolean(value);
 }
@@ -19,6 +27,10 @@ function asNumber(value: JsonValue | undefined): number {
   return value;
 }
 
+/**
+ * Comparisons only work when both sides have the same primitive type.
+ * Mismatched types compare as false rather than coercing.
+ */
 function compare(op: BinaryOp, left: JsonValue | undefined, right: JsonValue | undefined): boolean {
   if (op === '==') return left === right;
   if (op === '!=') return left !== right;
@@ -37,6 +49,7 @@ function compare(op: BinaryOp, left: JsonValue | undefined, right: JsonValue | u
   return false;
 }
 
+/** Evaluates an expression against story variables. Missing variables read as null. */
 export function evaluateExpr(expr: Expr, vars: Readonly<Record<string, JsonValue>>): JsonValue {
   switch (expr.kind) {
     case 'lit':
@@ -49,6 +62,7 @@ export function evaluateExpr(expr: Expr, vars: Readonly<Record<string, JsonValue
       return -asNumber(value);
     }
     case 'binary': {
+      // Logical operators short-circuit, just like JavaScript.
       if (expr.op === '&&') {
         return truthy(evaluateExpr(expr.left, vars)) && truthy(evaluateExpr(expr.right, vars));
       }
@@ -76,6 +90,7 @@ export function evaluateExpr(expr: Expr, vars: Readonly<Record<string, JsonValue
           return a - b;
         case '*':
           return a * b;
+        // Division/modulo by zero resolves to 0 so stories never crash.
         case '/':
           return b === 0 ? 0 : a / b;
         case '%':

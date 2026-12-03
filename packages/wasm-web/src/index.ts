@@ -1,3 +1,10 @@
+/**
+ * Minimal WebAssembly bridge for browsers.
+ *
+ * Accepts a URL, raw bytes, or an already compiled module, and exposes exports
+ * through a small invoke() wrapper. No Rust module is bundled in V1.
+ */
+
 import type { WasmBridge, WasmInstance, WasmSource } from '@rose/plugin-sdk';
 
 export interface WebWasmOptions {
@@ -35,6 +42,7 @@ export class WebWasmBridge implements WasmBridge {
     }
 
     return {
+      /** Calls an exported function synchronously and wraps it in a promise. */
       async invoke<T>(exportName: string, payload: unknown): Promise<T> {
         const exported = instance.exports[exportName];
         if (typeof exported !== 'function') {

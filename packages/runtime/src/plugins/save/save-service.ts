@@ -1,3 +1,10 @@
+/**
+ * Save slot management.
+ *
+ * Writes are serialized through a promise chain so two saves cannot interleave.
+ * Auto-saves are debounced and rate-limited to avoid hammering storage.
+ */
+
 import type {
   Clock,
   EnvPort,
@@ -28,6 +35,7 @@ function parseRecord(raw: string): SaveRecordV1 | null {
 }
 
 export class SaveServiceImpl implements SaveService {
+  // All writes go through this chain to keep storage operations ordered.
   private writeChain: Promise<unknown> = Promise.resolve();
   private autoTimer: number | null = null;
   private lastAutoAt = 0;
@@ -42,6 +50,7 @@ export class SaveServiceImpl implements SaveService {
     private readonly log: Logger,
   ) {}
 
+  /** Lists readable slots, sorted with the auto slot first. */
   async list(): Promise<SaveSlotInfo[]> {
     const keys = await this.storage.keys('save:');
     const result: SaveSlotInfo[] = [];
@@ -71,6 +80,7 @@ export class SaveServiceImpl implements SaveService {
     return result;
   }
 
+  /** Saves the current snapshot. Only possible while a run is active. */
   async save(slot: string): Promise<void> {
     if (!this.canCapture()) {
       throw new Error('Cannot save before the story starts.');
@@ -81,6 +91,7 @@ export class SaveServiceImpl implements SaveService {
     this.hooks.emit('save:after', { slot });
   }
 
+  /** Reads a slot and hands it to the runtime for validation and restore. */
   async load(slot: string): Promise<void> {
     const raw = await this.storage.read(slotKey(slot));
     if (!raw) throw new Error(`Save slot not found: ${slot}`);
@@ -101,6 +112,7 @@ export class SaveServiceImpl implements SaveService {
     this.lastAutoAt = this.clock.now();
   }
 
+  /** Requests an auto-save after a short debounce and an 8 second minimum gap. */
   scheduleAuto(): void {
     if (!this.canCapture()) return;
     this.dirty = true;
@@ -112,6 +124,7 @@ export class SaveServiceImpl implements SaveService {
     }, wait);
   }
 
+  /** Writes immediately when the page becomes hidden, before timers are paused. */
   flushOnHide(hidden: boolean): void {
     if (!hidden || !this.dirty) return;
     if (this.autoTimer !== null) {
@@ -128,11 +141,13 @@ export class SaveServiceImpl implements SaveService {
     }
   }
 
+  /** Saves are only meaningful while the story is running, waiting, or paused. */
   private canCapture(): boolean {
     const status = this.runtime.status;
     return status === 'running' || status === 'waiting' || status === 'paused';
   }
 
+  /** Chains a write so saves complete in the order they were requested. */
   private enqueueWrite(key: string, record: SaveRecordV1): Promise<void> {
     const next = this.writeChain.then(() => this.storage.write(key, JSON.stringify(record)));
     this.writeChain = next.catch((error) => {

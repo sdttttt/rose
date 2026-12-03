@@ -1,3 +1,10 @@
+/**
+ * Demo entry point.
+ *
+ * Builds the Little Prince runtime and renders a simple title screen outside
+ * the presentation layer. The story itself starts only after the button click.
+ */
+
 import '@rose/presentation-dom/style.css';
 import './demo.css';
 import { createWebRuntime } from '@rose/bootstrap-web';
@@ -25,6 +32,7 @@ function make<K extends keyof HTMLElementTagNameMap>(
   return element;
 }
 
+// The title screen is plain DOM owned by the demo, not by the runtime.
 const title = make('div', 'lp-title-screen');
 const inner = make('div', 'lp-title-inner');
 const eyebrow = make('p', 'lp-title-eyebrow', '一个关于星星、玫瑰与驯服的短篇');
@@ -48,6 +56,7 @@ root.appendChild(title);
 startButton.addEventListener('click', () => {
   startButton.disabled = true;
   title.hidden = true;
+  // start() resolves when the run ends; errors are shown back on the title screen.
   void runtime.start().catch((error: unknown) => {
     console.error(error);
     title.hidden = false;

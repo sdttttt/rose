@@ -1,3 +1,8 @@
+/**
+ * Theme tokens exposed as CSS variables.
+ * Stories can override a subset; missing values fall back to the defaults.
+ */
+
 export interface ThemeTokens {
   fontFamily: string;
   textColor: string;
@@ -18,6 +23,7 @@ export const DEFAULT_THEME: ThemeTokens = {
   choiceHoverBackground: 'rgba(38, 54, 92, 0.96)',
 };
 
+/** Merges a partial theme with the defaults and writes the CSS variables. */
 export function applyTheme(element: HTMLElement, theme?: Partial<ThemeTokens>): ThemeTokens {
   const merged = { ...DEFAULT_THEME, ...theme };
   element.style.setProperty('--lp-font', merged.fontFamily);

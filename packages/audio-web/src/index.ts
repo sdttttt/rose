@@ -1,3 +1,11 @@
+/**
+ * HTMLMediaElement audio backend.
+ *
+ * Two BGM elements allow cross-fading. Volumes are a product of master, bus,
+ * and local volume. Browsers block playback until `unlock()` runs from a user
+ * gesture, so requests made earlier are queued.
+ */
+
 import type { AssetSource, AudioBackend, AudioBus, AudioSnapshot, Clock } from '@rose/plugin-sdk';
 
 const SILENT_WAV =
@@ -22,6 +30,7 @@ function clamp(value: number): number {
 }
 
 export class HtmlAudioBackend implements AudioBackend {
+  // Two elements are used so one track can fade in while the other fades out.
   private readonly bgmElements: [HTMLAudioElement, HTMLAudioElement];
   private activeBgmIndex = 0;
   private currentBgm: BgmState | null = null;
@@ -48,6 +57,7 @@ export class HtmlAudioBackend implements AudioBackend {
     this.bgmElements = [first, second];
   }
 
+  /** Starts the queued BGM, if any, after the browser allows playback. */
   async unlock(): Promise<void> {
     if (this.unlocked || this.disposed) return;
     try {
@@ -233,6 +243,7 @@ export class HtmlAudioBackend implements AudioBackend {
     return this.bgmElements[this.activeBgmIndex] as HTMLAudioElement;
   }
 
+  /** Starts a track with a fade. A newer call invalidates older async work. */
   private async startBgm(pending: PendingBgm, fadeMs: number): Promise<void> {
     if (this.disposed) return;
     const url = this.options.assets.url(pending.assetId);
@@ -286,11 +297,13 @@ export class HtmlAudioBackend implements AudioBackend {
     this.ramp(nextElement, this.effective('bgm', 1), fadeMs);
   }
 
+  /** Computes the effective volume: master * bus * local, or 0 when muted. */
   private effective(bus: Exclude<AudioBus, 'master'>, local: number): number {
     if (this.muted) return 0;
     return clamp(this.buses.master * this.buses[bus] * local);
   }
 
+  /** Frame-timer volume ramp. Duration 0 applies the target immediately. */
   private ramp(
     element: HTMLAudioElement,
     target: number,

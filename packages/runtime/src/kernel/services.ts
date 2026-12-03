@@ -1,3 +1,10 @@
+/**
+ * Service registry keyed by `Symbol.for` tokens.
+ *
+ * Duplicate providers are rejected so plugin ordering bugs fail loudly.
+ * `provide` returns a disposer used by `PluginContext.track()`.
+ */
+
 import type { ServiceRegistry, ServiceToken } from '@rose/plugin-sdk';
 
 export class ServiceRegistryImpl implements ServiceRegistry {
@@ -9,6 +16,7 @@ export class ServiceRegistryImpl implements ServiceRegistry {
     }
     this.values.set(token.key, value);
     return () => {
+      // Only remove if the value was not replaced.
       if (this.values.get(token.key) === value) {
         this.values.delete(token.key);
       }

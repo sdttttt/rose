@@ -1,12 +1,19 @@
+/**
+ * Generates placeholder WAV files for the demo.
+ * Run with `bun run generate:audio`; the output is committed under the demo assets.
+ */
+
 const SAMPLE_RATE = 22050;
 const OUT_DIR = 'apps/demo/public/assets/audio';
 
+/** Writes ASCII into a DataView (used for WAV chunk ids). */
 function writeString(view: DataView, offset: number, value: string): void {
   for (let index = 0; index < value.length; index += 1) {
     view.setUint8(offset + index, value.charCodeAt(index));
   }
 }
 
+/** Encodes mono 16-bit PCM samples as a minimal WAV file. */
 function encodeWav(samples: Float32Array): Uint8Array {
   const dataSize = samples.length * 2;
   const buffer = new ArrayBuffer(44 + dataSize);

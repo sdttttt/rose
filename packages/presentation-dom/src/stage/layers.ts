@@ -1,3 +1,10 @@
+/**
+ * Stage layer stack.
+ *
+ * Built-in layers have fixed z-indexes so backgrounds, characters, text, UI,
+ * and transitions always paint in the right order. Plugins may add custom layers.
+ */
+
 import { createServiceToken } from '@rose/plugin-sdk';
 import { el } from '../dom/dom';
 
@@ -28,6 +35,7 @@ const LAYER_Z: Record<LayerName, number> = {
   transition: 70,
 };
 
+/** Owns the layer elements under the scaled stage. */
 export class LayerStack implements LayerService {
   private readonly layers = new Map<string, HTMLElement>();
 
@@ -47,6 +55,7 @@ export class LayerStack implements LayerService {
     return layer;
   }
 
+  /** Adds a custom layer above the built-ins by default. */
   create(name: string, options: { zIndex?: number; interactive?: boolean } = {}): LayerHandle {
     if (this.layers.has(name)) throw new Error(`Layer already exists: ${name}`);
     const element = this.createLayer(name, options.zIndex ?? 80, options.interactive ?? false);

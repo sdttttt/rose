@@ -1,3 +1,10 @@
+/**
+ * Host ports (interfaces) that keep the core runtime independent of the web.
+ *
+ * The runtime only knows these contracts. Browser implementations live in the
+ * `*-web` packages and are injected by `bootstrap-web` (or by tests).
+ */
+
 import type {
   AudioSnapshot,
   CharacterOptions,
@@ -9,12 +16,15 @@ import type {
   TransitionSpec,
 } from './state';
 
+/** Cooperative cancellation used by start/stop/restore and every await. */
 export interface CancellationToken {
   readonly aborted: boolean;
   readonly reason?: unknown;
+  /** Registers a listener. Returns an unsubscribe function. */
   onAbort(callback: () => void): () => void;
 }
 
+/** Time source used for timers and frame-driven tweens. */
 export interface Clock {
   now(): number;
   setTimeout(callback: () => void, ms: number): number;
@@ -28,15 +38,18 @@ export interface ViewportSize {
   height: number;
 }
 
+/** Environment and device signals (resize, visibility, first gesture, motion). */
 export interface EnvPort {
   viewport(): ViewportSize;
   onResize(callback: () => void): () => void;
   isHidden(): boolean;
   onVisibilityChange(callback: (hidden: boolean) => void): () => void;
+  /** Used to unlock browser audio on the first user gesture. */
   onFirstUserGesture(callback: () => void): () => void;
   prefersReducedMotion(): boolean;
 }
 
+/** String key-value storage. The web adapter is IndexedDB-backed. */
 export interface StorageAdapter {
   read(key: string): Promise<string | null>;
   write(key: string, value: string): Promise<void>;
@@ -44,13 +57,16 @@ export interface StorageAdapter {
   keys(prefix?: string): Promise<string[]>;
 }
 
+/** Maps story asset ids to URLs. */
 export interface AssetSource {
   url(assetId: string): string;
 }
 
 export type AudioBus = 'master' | 'bgm' | 'se' | 'voice';
 
+/** Audio playback contract. V1 uses one HTMLMediaElement per channel. */
 export interface AudioBackend {
+  /** Must be called from a user gesture before playback can start. */
   unlock(): Promise<void>;
   playBgm(assetId: string, options?: { fadeMs?: number; loop?: boolean }): Promise<void>;
   stopBgm(options?: { fadeMs?: number }): Promise<void>;
@@ -65,7 +81,9 @@ export interface AudioBackend {
   dispose(): void;
 }
 
+/** Visual stage contract. Snapshots are semantic, never DOM state. */
 export interface StagePort {
+  /** Applies a full snapshot. Restore uses `instant` to skip animation. */
   apply(snapshot: StageSnapshot, options?: { instant?: boolean }): Promise<void>;
   background(
     assetId: string,
@@ -88,6 +106,7 @@ export interface StagePort {
   dispose(): void;
 }
 
+/** Dialogue, choice, and wait UI contract. */
 export interface PresenterPort {
   say(
     line: DialogueLine,
@@ -100,5 +119,6 @@ export interface PresenterPort {
   ): Promise<string>;
   wait(ms: number, token: CancellationToken): Promise<void>;
   setModes(modes: { auto: boolean; skip: boolean }): void;
+  /** Aborts any active say/choice and clears transient UI. */
   cancel(): void;
 }

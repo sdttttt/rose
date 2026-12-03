@@ -1,3 +1,10 @@
+/**
+ * Deterministic test doubles and a ready-to-use runtime harness.
+ *
+ * These fakes implement the host ports without touching the DOM, real timers,
+ * or storage. They are exported from `@rose/runtime/testing` for other packages.
+ */
+
 import {
   nullLogger,
   type AssetSource,
@@ -54,6 +61,7 @@ export class FakeClock implements Clock {
     this.frames.delete(id);
   }
 
+  /** Fires every pending timer regardless of its due time. Tests stay simple. */
   advance(ms: number): void {
     this.value += ms;
     for (const [id, callback] of [...this.timers]) {

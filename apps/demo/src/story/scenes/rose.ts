@@ -1,3 +1,8 @@
+/**
+ * Rose scene: listen to the rose or leave. Both paths call the interlude
+ * scene and then jump to the fox scene.
+ */
+
 import type { SourceCommand } from '@rose/bootstrap-web';
 
 export const roseScene: SourceCommand[] = [

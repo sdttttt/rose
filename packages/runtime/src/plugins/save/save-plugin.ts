@@ -1,3 +1,10 @@
+/**
+ * Built-in save plugin (order 30).
+ *
+ * Auto-save is requested when entering a scene, after a choice, every fifth
+ * line, and when the page is hidden.
+ */
+
 import type { Plugin } from '@rose/plugin-sdk';
 import { SaveServiceToken } from '@rose/plugin-sdk';
 import { SaveServiceImpl } from './save-service';
@@ -35,6 +42,7 @@ export function createSavePlugin(): Plugin {
       context.track(
         context.hooks.on('say:show', () => {
           sayCount += 1;
+          // Roughly every fifth line; scheduleAuto applies the actual debounce.
           if (sayCount % 5 === 0) save.scheduleAuto();
         }),
       );

@@ -1,3 +1,10 @@
+/**
+ * Browser clock.
+ *
+ * Uses performance.now when available, falls back to Date.now, and prefers
+ * requestAnimationFrame while keeping a timer fallback for non-visual hosts.
+ */
+
 import type { Clock } from '@rose/plugin-sdk';
 
 export class WebClock implements Clock {

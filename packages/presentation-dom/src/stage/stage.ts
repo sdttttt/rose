@@ -1,3 +1,11 @@
+/**
+ * DOM stage implementation.
+ *
+ * Backgrounds use two slots so a new image can fade in above the old one.
+ * Generation counters let a newer transition cancel an older async animation.
+ * Character state is kept as semantic snapshots for saves.
+ */
+
 import type {
   AssetSource,
   CancellationToken,
@@ -37,6 +45,7 @@ export interface DomStageOptions {
 }
 
 export class DomStage implements StagePort {
+  // Two background slots are used for cross-fading.
   private readonly bgSlots: [BgSlot, BgSlot];
   private readonly characters = new Map<string, CharacterView>();
   private readonly transition: HTMLElement;
@@ -64,6 +73,7 @@ export class DomStage implements StagePort {
     this.transition.style.opacity = '0';
   }
 
+  /** Applies a saved semantic snapshot. Used by restore. */
   async apply(snapshot: StageSnapshot, _options?: { instant?: boolean }): Promise<void> {
     this.clearFade();
     this.bgModel = snapshot.background?.assetId ?? null;
@@ -87,6 +97,7 @@ export class DomStage implements StagePort {
       return;
     }
 
+    // Bump the generation so an older fade can detect it has been superseded.
     const generation = (this.bgGeneration += 1);
     const current = this.slotAt(this.activeBg);
     const nextIndex = this.activeBg === 0 ? 1 : 0;
@@ -317,6 +328,7 @@ export class DomStage implements StagePort {
     return { container, image, snapshot };
   }
 
+  /** Loads an image and resolves even on error, falling back to a dark placeholder. */
   private async loadInto(image: HTMLImageElement, assetId: string): Promise<void> {
     const url = this.options.assets.url(assetId) || PLACEHOLDER;
     image.alt = '';
@@ -333,6 +345,7 @@ export class DomStage implements StagePort {
     });
   }
 
+  /** Resolves a transition duration, honoring reduced-motion preferences. */
   private durationOf(transition: TransitionSpec | undefined, fallback: number): number {
     if (transition?.type === 'none') return 0;
     if (this.options.env.prefersReducedMotion()) return 0;

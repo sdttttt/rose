@@ -1,3 +1,12 @@
+/**
+ * Story runtime.
+ *
+ * One instance owns one compiled story and one active run at a time. The run
+ * loop executes instructions until it hits a pending say/choice/wait, then
+ * waits for the presenter to settle it. Stopping or restoring cancels the
+ * current run before a new one starts.
+ */
+
 import {
   cloneJson,
   nullLogger,
@@ -30,6 +39,7 @@ import { createSettingsPlugin } from '../plugins/settings/settings-plugin';
 import { RuntimeError } from './errors';
 import type { CreateRuntimeOptions } from './options';
 
+// Guards against stories that loop forever without awaiting anything.
 const MAX_SYNC_STEPS = 10_000;
 
 function isCompiledStory(story: StoryInput): story is CompiledStory {
@@ -53,20 +63,24 @@ function builtinPlugins(): Plugin[] {
   return [createSettingsPlugin(), createAudioPlugin(), createSavePlugin(), createHistoryPlugin()];
 }
 
+/** Default runtime implementation. Created through `createRuntime()`. */
 export class Runtime implements RuntimeFacade {
   private readonly compiled: CompiledStory;
   private readonly ports: CreateRuntimeOptions['ports'];
   private readonly logger: Logger;
   private readonly pluginHost: PluginHost;
   private readonly storyInfo: RuntimeStoryInfo;
+  // Current run state. Replaced on start/restore.
   private state: ExecutionState | null = null;
   private source: CancellationSource | null = null;
   private runPromise: Promise<void> | null = null;
   private modes: RuntimeModes = { auto: false, skip: false };
   private currentStatus: RuntimeStatus = 'idle';
   private destroyed = false;
+  /** Resolves when plugin setup finishes; rejects if a plugin fails to set up. */
   readonly ready: Promise<void>;
 
+  /** Compiles the story if needed, then starts plugin setup in the background. */
   constructor(options: CreateRuntimeOptions) {
     this.compiled = isCompiledStory(options.story) ? options.story : compileStory(options.story);
     this.ports = options.ports;
@@ -127,6 +141,7 @@ export class Runtime implements RuntimeFacade {
     return this.pluginHost.hooks.on(event, handler);
   }
 
+  /** Starts a run. The promise resolves when the run ends, not when it begins. */
   async start(sceneId?: string): Promise<void> {
     await this.ready;
     this.assertActive();
@@ -157,6 +172,7 @@ export class Runtime implements RuntimeFacade {
 
   async destroy(): Promise<void> {
     if (this.destroyed) return;
+    // Wait for setup so teardown cannot race with a plugin that is still starting.
     await this.ready.catch(() => {});
     if (this.destroyed) return;
     await this.stopInternal();
@@ -174,6 +190,7 @@ export class Runtime implements RuntimeFacade {
     this.pluginHost.hooks.emit('mode:change', { ...this.modes });
   }
 
+  /** Captures the current execution, stage, audio, and plugin state. */
   capture(): SaveRecordV1 {
     if (!this.state) {
       throw new RuntimeError('E_NOT_STARTED', 'Cannot capture a save before the story starts.');
@@ -191,6 +208,7 @@ export class Runtime implements RuntimeFacade {
     };
   }
 
+  /** Validates and applies a save record, then resumes the run. */
   async restore(record: SaveRecordV1): Promise<void> {
     await this.ready;
     this.assertActive();
@@ -249,6 +267,7 @@ export class Runtime implements RuntimeFacade {
     }
   }
 
+  /** Cancels the current run and waits until its async work has unwound. */
   private async stopInternal(): Promise<void> {
     const source = this.source;
     this.source = null;
@@ -274,6 +293,7 @@ export class Runtime implements RuntimeFacade {
     }
   }
 
+  /** Main loop: settle pending work first, otherwise execute one instruction. */
   private async runLoop(token: CancellationToken): Promise<void> {
     let steps = 0;
     try {
@@ -307,6 +327,7 @@ export class Runtime implements RuntimeFacade {
     }
   }
 
+  /** Waits for the presenter to resolve the current pending say/choice/wait. */
   private async settlePending(token: CancellationToken): Promise<void> {
     const state = this.state;
     if (!state?.pending) return;
@@ -361,6 +382,7 @@ export class Runtime implements RuntimeFacade {
     this.currentStatus = 'running';
   }
 
+  /** Executes one instruction. Visual instructions await the stage port. */
   private async executeNext(token: CancellationToken): Promise<void> {
     const state = this.state;
     if (!state) return;
@@ -383,6 +405,7 @@ export class Runtime implements RuntimeFacade {
 
     switch (instruction.op) {
       case 'say': {
+        // Advance first, then park the run until the presenter settles the line.
         state.pc += 1;
         const line = this.makeLine(instruction);
         state.pending = { kind: 'say', line, instant: false };
@@ -400,6 +423,7 @@ export class Runtime implements RuntimeFacade {
         return;
       }
       case 'choice': {
+        // Only options that pass `once` and `when` are shown to the player.
         const options: PendingChoiceView[] = [];
         for (const option of instruction.options) {
           if (option.once && state.usedChoices.includes(option.id)) continue;
@@ -444,6 +468,7 @@ export class Runtime implements RuntimeFacade {
         return;
       }
       case 'jump': {
+        // Jumping to another scene discards pending return addresses.
         if (instruction.target.scene !== state.sceneId) state.callStack = [];
         this.gotoTarget(instruction.target);
         return;
@@ -505,6 +530,7 @@ export class Runtime implements RuntimeFacade {
         state.pc += 1;
         const handler = this.pluginHost.commands.get(instruction.name);
         if (!handler) {
+          // A missing handler is not fatal; the story keeps going.
           this.logger.warn(`Unknown command at runtime: ${instruction.name}`);
           return;
         }
@@ -562,6 +588,7 @@ export class Runtime implements RuntimeFacade {
     };
   }
 
+  /** Clock-based wait used by plugin commands; resolves early on abort. */
   private wait(ms: number, token: CancellationToken): Promise<void> {
     return new Promise((resolve) => {
       if (ms <= 0 || token.aborted) {
@@ -582,6 +609,7 @@ export class Runtime implements RuntimeFacade {
     });
   }
 
+  /** Moves to a resolved target and emits scene lifecycle hooks. */
   private gotoTarget(target: ResolvedTarget): void {
     const state = this.state;
     if (!state) return;

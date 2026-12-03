@@ -1,3 +1,10 @@
+/**
+ * Persistent game settings.
+ *
+ * Values are clamped on every read and write, so corrupted or hand-edited
+ * saves cannot put the UI into an invalid state. Writes are debounced.
+ */
+
 import {
   DEFAULT_GAME_SETTINGS,
   type GameSettings,
@@ -13,6 +20,7 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
+/** Fills missing fields with defaults and clamps every numeric value. */
 function sanitize(input: Partial<GameSettings>): GameSettings {
   const base = DEFAULT_GAME_SETTINGS;
   return {
@@ -62,6 +70,7 @@ function sanitize(input: Partial<GameSettings>): GameSettings {
   };
 }
 
+/** Keeps settings in memory and persists them through the plugin storage. */
 export class SettingsServiceImpl implements SettingsService {
   private current: GameSettings = { ...DEFAULT_GAME_SETTINGS };
   private listeners = new Set<(settings: GameSettings) => void>();
@@ -74,6 +83,7 @@ export class SettingsServiceImpl implements SettingsService {
     private readonly onError: (error: unknown) => void,
   ) {}
 
+  /** Loads stored settings. Invalid JSON falls back to defaults. */
   async load(): Promise<void> {
     try {
       const raw = await this.storage.read(SETTINGS_KEY);
@@ -90,6 +100,7 @@ export class SettingsServiceImpl implements SettingsService {
     return this.current;
   }
 
+  /** Applies a patch, notifies listeners, and schedules a debounced write. */
   update(patch: Partial<GameSettings>): void {
     this.current = sanitize({ ...this.current, ...patch });
     this.notify();
@@ -103,6 +114,7 @@ export class SettingsServiceImpl implements SettingsService {
     };
   }
 
+  /** Flushes pending writes on teardown so the last change is not lost. */
   dispose(): void {
     if (this.saveTimer !== null) {
       this.clock.clearTimeout(this.saveTimer);

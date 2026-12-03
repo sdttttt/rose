@@ -1,3 +1,8 @@
+/**
+ * @rose/presentation-dom
+ * The only package that renders the AVG stage and UI into the DOM.
+ */
+
 export * from './dom/dom';
 export * from './dom/tween';
 export * from './input/router';

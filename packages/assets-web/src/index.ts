@@ -1,3 +1,11 @@
+/**
+ * Web asset resolver.
+ *
+ * Story assets are declared in a manifest. Absolute URLs, protocol-relative
+ * URLs, data URLs, and root-relative paths are returned untouched; relative
+ * paths are joined to an optional base URL.
+ */
+
 import type { AssetSource } from '@rose/plugin-sdk';
 
 export interface WebAssetManifest {
@@ -19,6 +27,7 @@ export class WebAssets implements AssetSource {
     this.baseUrl = options.baseUrl ?? '';
   }
 
+  /** Returns an empty string for unknown ids so callers can use a placeholder. */
   url(assetId: string): string {
     const raw = this.manifest.images?.[assetId] ?? this.manifest.audio?.[assetId];
     if (!raw) return '';

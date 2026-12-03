@@ -1,3 +1,8 @@
+/**
+ * Small called scene used to demonstrate `call`/`return`.
+ * It must end with `return` so the caller continues where it left off.
+ */
+
 import type { SourceCommand } from '@rose/bootstrap-web';
 
 export const interludeScene: SourceCommand[] = [

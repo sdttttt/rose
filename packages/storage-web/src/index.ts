@@ -1,3 +1,10 @@
+/**
+ * IndexedDB implementation of StorageAdapter.
+ *
+ * Values are stored as strings (JSON produced by callers). A single object
+ * store is created on first open; `keys(prefix)` supports save-slot listing.
+ */
+
 import type { StorageAdapter } from '@rose/plugin-sdk';
 
 export interface IndexedDbStorageOptions {
@@ -18,6 +25,7 @@ export class IndexedDbStorage implements StorageAdapter {
     this.version = options.version ?? 1;
   }
 
+  /** Opens the database lazily and caches the connection. */
   private open(): Promise<IDBDatabase> {
     if (this.databasePromise) return this.databasePromise;
     this.databasePromise = new Promise<IDBDatabase>((resolve, reject) => {
@@ -42,6 +50,7 @@ export class IndexedDbStorage implements StorageAdapter {
     return this.databasePromise;
   }
 
+  /** Runs one request in its own transaction and waits for commit. */
   private async transaction<T>(
     mode: IDBTransactionMode,
     action: (store: IDBObjectStore) => IDBRequest<T>,

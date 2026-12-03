@@ -1,3 +1,10 @@
+/**
+ * Built-in history plugin (order 40).
+ *
+ * Keeps the most recent spoken lines for the history panel and stores them in
+ * save data. New runs start with an empty history; loads restore the saved one.
+ */
+
 import type { HistoryEntry, HistoryService, JsonValue } from '@rose/plugin-sdk';
 import { HistoryServiceToken, type Plugin } from '@rose/plugin-sdk';
 
@@ -9,6 +16,7 @@ class HistoryServiceImpl implements HistoryService {
 
   add(entry: HistoryEntry): void {
     this.entries.push(entry);
+    // Keep memory bounded on very long sessions.
     if (this.entries.length > MAX_ENTRIES) {
       this.entries.splice(0, this.entries.length - MAX_ENTRIES);
     }
@@ -40,6 +48,7 @@ class HistoryServiceImpl implements HistoryService {
     })) as unknown as JsonValue;
   }
 
+  /** Invalid entries are dropped instead of failing the whole restore. */
   restore(data: JsonValue): void {
     if (!Array.isArray(data)) return;
     this.entries = data

@@ -1,3 +1,10 @@
+/**
+ * Frame-driven typewriter.
+ *
+ * Reveals characters based on elapsed time, so it stays correct even when
+ * frames are dropped. Restored saves use `instant` to show the full line.
+ */
+
 import type { Clock } from '@rose/plugin-sdk';
 
 export interface TypewriterCallbacks {
@@ -40,6 +47,7 @@ export class Typewriter {
     this.frame = this.clock.requestFrame(step);
   }
 
+  /** Jumps to the end of the current line. */
   completeNow(): void {
     if (this.finished) return;
     this.stopFrame();
@@ -67,6 +75,7 @@ export class Typewriter {
     this.frame = this.clock.requestFrame(() => this.tick());
   }
 
+  /** Shows the full text and notifies once, then clears callbacks. */
   private showAll(): void {
     if (this.finished && this.callbacks === null) return;
     this.finished = true;

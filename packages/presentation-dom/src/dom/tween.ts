@@ -1,3 +1,10 @@
+/**
+ * Frame-driven tween helper.
+ *
+ * Uses the injected Clock instead of WAAPI/CSS animations so animations can be
+ * cancelled deterministically and are easy to test.
+ */
+
 import type { CancellationToken, Clock } from '@rose/plugin-sdk';
 
 export type Easing = (progress: number) => number;
@@ -12,6 +19,10 @@ export interface AnimateOptions {
   token?: CancellationToken;
 }
 
+/**
+ * Runs an animation and resolves when it ends or the token aborts.
+ * Aborting still applies the final frame (progress 1), so UI ends in a known state.
+ */
 export function animate(
   options: AnimateOptions,
   update: (progress: number) => void,

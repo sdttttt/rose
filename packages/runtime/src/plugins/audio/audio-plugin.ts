@@ -1,3 +1,10 @@
+/**
+ * Built-in audio plugin (order 20).
+ *
+ * Maps compiled `audio.*` commands to the host audio port and keeps bus
+ * volumes in sync with the settings plugin.
+ */
+
 import type { AudioBackend, GameSettings, JsonValue, Plugin } from '@rose/plugin-sdk';
 import { SettingsServiceToken } from '@rose/plugin-sdk';
 
@@ -25,6 +32,7 @@ export function createAudioPlugin(): Plugin {
 
       const settings = context.services.tryGet(SettingsServiceToken);
       const applySettings = (value: GameSettings): void => {
+        // The backend does its own clamping; settings are already sanitized.
         audio.setMuted(value.muted);
         audio.setBusVolume('master', value.masterVolume);
         audio.setBusVolume('bgm', value.bgmVolume);
@@ -40,7 +48,11 @@ export function createAudioPlugin(): Plugin {
         }),
       );
 
+      // Browsers only allow audio after a user gesture.
       context.track(context.host.env.onFirstUserGesture(() => void audio.unlock().catch(() => {})));
+
+      // The compiler turns audio.* opcodes into generic commands; these handlers
+      // validate arguments at runtime because story data may be hand-written.
       context.track(
         context.commands.register('audio.bgm', async (raw) => {
           const args = readArgs(raw as JsonValue);

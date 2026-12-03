@@ -1,5 +1,14 @@
+/**
+ * Shared data shapes for saves, presentation, and plugin services.
+ *
+ * Everything here is plain data. Stage and audio snapshots describe the final
+ * semantic state only; DOM nodes, animation frames, and audio objects never
+ * belong in a save record.
+ */
+
 import type { JsonValue } from './json';
 
+/** One character on stage. `at` is a named slot or a percentage from the left. */
 export interface CharacterSnapshot {
   assetId: string;
   at: 'left' | 'center' | 'right' | number;
@@ -8,15 +17,18 @@ export interface CharacterSnapshot {
   z?: number;
 }
 
+/** Semantic stage state used by saves and by instant restore. */
 export interface StageSnapshot {
   background: { assetId: string } | null;
   characters: Record<string, CharacterSnapshot | null>;
 }
 
+/** Background music state, including playback position for restore. */
 export interface AudioSnapshot {
   bgm: { assetId: string; positionMs: number; loop: boolean } | null;
 }
 
+/** A line of dialogue ready for the presenter. */
 export interface DialogueLine {
   speakerId?: string;
   speakerName?: string;
@@ -25,13 +37,16 @@ export interface DialogueLine {
   voice?: string;
 }
 
+/** A choice option shown to the player. */
 export interface ChoiceView {
   id: string;
   text: string;
 }
 
+/** How a say request ended. `auto` and `skip` come from runtime modes. */
 export type SayOutcome = 'advance' | 'auto' | 'skip' | 'abort';
 
+/** Visual transition requested by the story. */
 export interface TransitionSpec {
   type: 'none' | 'fade' | 'dissolve';
   durationMs?: number;
@@ -52,15 +67,18 @@ export interface FadeOptions {
   color?: string;
 }
 
+/** Choice option as stored inside a pending snapshot (target is resolved). */
 export interface PendingChoiceView extends ChoiceView {
   target: { scene: string; pc: number };
 }
 
+/** Pending work that the presenter or clock must settle before the run continues. */
 export type PendingSnapshot =
   | { kind: 'say'; line: DialogueLine }
   | { kind: 'choice'; prompt?: string; options: PendingChoiceView[] }
   | { kind: 'wait'; remainingMs: number };
 
+/** Fully serializable interpreter state. */
 export interface ExecutionSnapshot {
   sceneId: string;
   pc: number;
@@ -72,6 +90,7 @@ export interface ExecutionSnapshot {
   finished: boolean;
 }
 
+/** Version 1 save format. Story metadata is kept for validation and UI lists. */
 export interface SaveRecordV1 {
   format: 'lp-save';
   schemaVersion: 1;
@@ -83,6 +102,7 @@ export interface SaveRecordV1 {
   pluginData?: Record<string, JsonValue>;
 }
 
+/** Summary shown in the save/load menu. */
 export interface SaveSlotInfo {
   slot: string;
   title: string;

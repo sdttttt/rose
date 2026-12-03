@@ -1,3 +1,10 @@
+/**
+ * @rose/plugin-sdk
+ *
+ * Host-agnostic contracts for ports, plugins, saves, and WASM.
+ * This package deliberately does not depend on DOM types.
+ */
+
 export * from './json';
 export * from './state';
 export * from './ports';

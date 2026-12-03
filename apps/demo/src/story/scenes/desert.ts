@@ -1,3 +1,8 @@
+/**
+ * Opening scene: the pilot meets the prince and chooses how to respond.
+ * Both choices set variables that are checked later in the scene.
+ */
+
 import type { SourceCommand } from '@rose/bootstrap-web';
 
 export const desertScene: SourceCommand[] = [

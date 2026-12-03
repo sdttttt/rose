@@ -1,3 +1,10 @@
+/**
+ * Turns pointer/keyboard input into "advance dialogue".
+ *
+ * Taps that move too far are treated as drags, not taps. Elements marked with
+ * `data-lp-ui` never advance the story.
+ */
+
 export interface InputRouterOptions {
   root: HTMLElement;
   onAdvance: () => void;
@@ -42,6 +49,7 @@ export class InputRouter {
     this.down = null;
     if (!start || this.isUi(event.target)) return;
     const distance = Math.hypot(event.clientX - start.x, event.clientY - start.y);
+    // Small movement counts as a tap; anything larger is a drag/scroll gesture.
     if (distance <= 12) this.options.onAdvance();
   }
 
@@ -61,6 +69,7 @@ export class InputRouter {
     this.options.onAdvance();
   }
 
+  /** UI controls must opt out of click-to-advance with this marker. */
   private isUi(target: EventTarget | null): boolean {
     return target instanceof Element && target.closest('[data-lp-ui]') !== null;
   }

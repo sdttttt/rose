@@ -1,3 +1,10 @@
+/**
+ * Plugin contract and the slice of the runtime that plugins may use.
+ *
+ * Plugins are registered statically. They can add services, commands, and
+ * hooks, and they can store JSON data inside save records.
+ */
+
 import type { JsonValue } from './json';
 import type { SaveRecordV1 } from './state';
 import type {
@@ -13,6 +20,10 @@ import type { HookRegistry } from './hooks';
 import type { ServiceRegistry } from './services';
 import type { WasmBridge } from './wasm';
 
+/**
+ * `waiting` means the runtime is blocked on a pending say/choice/wait.
+ * `finished`/`stopped` are terminal for one run; `destroyed` is terminal for the instance.
+ */
 export type RuntimeStatus =
   | 'idle'
   | 'loading'
@@ -36,6 +47,7 @@ export interface RuntimeStoryInfo {
   fingerprint: string;
 }
 
+/** The narrow runtime API available to plugins and UI. */
 export interface RuntimeFacade {
   start(sceneId?: string): Promise<void>;
   stop(): Promise<void>;
@@ -48,6 +60,7 @@ export interface RuntimeFacade {
   on(event: string, handler: (payload: unknown) => void): () => void;
 }
 
+/** Host adapters injected by the application. */
 export interface HostServices {
   clock: Clock;
   env: EnvPort;
@@ -64,6 +77,7 @@ export interface Logger {
   error(...args: unknown[]): void;
 }
 
+/** Logger that discards everything. Useful for tests. */
 export const nullLogger: Logger = {
   debug() {},
   info() {},
@@ -77,9 +91,12 @@ export interface PluginContext {
   readonly hooks: HookRegistry;
   readonly services: ServiceRegistry;
   readonly host: HostServices;
+  /** Storage namespaced to this plugin id. */
   readonly storage: StorageAdapter;
+  /** Aborted when the runtime is destroyed. */
   readonly signal: CancellationToken;
   readonly log: Logger;
+  /** Registers a cleanup function; cleaned up in reverse order on teardown. */
   track(disposable: () => void): void;
 }
 
@@ -87,9 +104,11 @@ export interface Plugin {
   id: string;
   version?: string;
   apiVersion?: 1;
+  /** Lower numbers set up earlier. Built-ins use 10/20/30/40; UI uses 90. */
   order?: number;
   setup(context: PluginContext): void | Promise<void>;
   teardown?(): void | Promise<void>;
+  /** Returns JSON data stored under this plugin id in save records. */
   collectSaveData?(): JsonValue | undefined;
   restoreSaveData?(data: JsonValue): void;
 }

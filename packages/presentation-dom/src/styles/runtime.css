@@ -1,3 +1,4 @@
+/* Viewport and scaled stage. The stage uses a fixed design resolution. */
 .lp-viewport,
 .lp-viewport * {
   box-sizing: border-box;
@@ -40,6 +41,7 @@
   pointer-events: auto;
 }
 
+/* Backgrounds and character sprites. */
 .lp-bg-slot {
   position: absolute;
   inset: 0;
@@ -77,6 +79,7 @@
   -webkit-user-drag: none;
 }
 
+/* Dialogue box and typewriter text. */
 .lp-dialogue {
   position: absolute;
   left: 7%;
@@ -116,6 +119,7 @@
   font-size: 22px;
 }
 
+/* Choice prompt and option buttons. */
 .lp-choice-prompt {
   position: absolute;
   left: 50%;
@@ -165,6 +169,7 @@
   outline: none;
 }
 
+/* Quick bar. Every button must be marked with data-lp-ui in the plugin. */
 .lp-quickbar {
   position: absolute;
   top: 26px;
@@ -208,6 +213,7 @@
   border-color: var(--lp-accent, #ffd166);
 }
 
+/* Menu modal, tabs, and save rows. */
 .lp-modal-backdrop {
   position: absolute;
   inset: 0;
@@ -339,6 +345,7 @@
   gap: 8px;
 }
 
+/* Settings sliders and history list. */
 .lp-setting {
   display: block;
   padding: 12px 0;
@@ -408,6 +415,7 @@
   white-space: pre-wrap;
 }
 
+/* Toasts and the full-screen fade layer. */
 .lp-toasts {
   position: absolute;
   bottom: 4%;

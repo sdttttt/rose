@@ -1,3 +1,10 @@
+/**
+ * Browser environment adapter.
+ *
+ * Listens for resize and visibility changes, detects the first user gesture
+ * for audio unlock, and reports reduced-motion preferences.
+ */
+
 import type { EnvPort, ViewportSize } from '@rose/plugin-sdk';
 
 export interface WebEnvOptions {

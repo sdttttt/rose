@@ -1,3 +1,7 @@
+/**
+ * Demo theme overrides. Anything omitted falls back to the package defaults.
+ */
+
 import type { ThemeTokens } from '@rose/bootstrap-web';
 
 export const demoTheme: Partial<ThemeTokens> = {

@@ -1,3 +1,11 @@
+/**
+ * Plugin host: setup/teardown lifecycle plus the registries plugins use.
+ *
+ * Built-in plugins are passed in by the runtime. Setup runs in ascending
+ * `order`; teardown runs in reverse. Plugin storage is namespaced so two
+ * plugins can safely reuse the same key names.
+ */
+
 import type {
   CancellationToken,
   HostServices,
@@ -30,6 +38,7 @@ interface PluginState {
   disposables: Array<() => void>;
 }
 
+/** Wraps a storage adapter so every plugin gets its own key space. */
 function namespacedStorage(storage: StorageAdapter, namespace: string): StorageAdapter {
   const prefix = `plugin:${namespace}:`;
   return {
@@ -51,12 +60,14 @@ function namespacedStorage(storage: StorageAdapter, namespace: string): StorageA
 }
 
 export class PluginHost {
+  // Shared registries live for the whole host lifetime.
   readonly services = new ServiceRegistryImpl();
   readonly commands = new CommandRegistryImpl();
   readonly hooks = new HookRegistryImpl((error) => {
     this.options.logger.error('Hook error', error);
   });
 
+  // Kept in setup order so teardown can walk the list backwards.
   private states: PluginState[] = [];
   private setupDone = false;
 
@@ -64,11 +75,13 @@ export class PluginHost {
 
   async setup(): Promise<void> {
     if (this.setupDone) return;
+    // Extra services (for example DOM layers) must exist before plugins run.
     const services = this.options.extraServices ?? [];
     for (const [token, value] of services) {
       this.services.provide(token, value);
     }
 
+    // Lower order starts first. Plugins without an order run last.
     const sorted = this.options.plugins.toSorted(
       (left, right) => (left.order ?? 100) - (right.order ?? 100),
     );
@@ -80,6 +93,7 @@ export class PluginHost {
       }
       ids.add(plugin.id);
 
+      // Each plugin gets its own cancellation signal and storage namespace.
       const source = new CancellationSource();
       const disposables: Array<() => void> = [];
       const context: PluginContext = {
@@ -110,6 +124,8 @@ export class PluginHost {
   }
 
   async teardown(): Promise<void> {
+    // Tear down in reverse setup order. Cancel signals first so plugins can
+    // stop background work before their own teardown runs.
     const states = this.states.toReversed();
     this.states = [];
     this.setupDone = false;
@@ -120,6 +136,7 @@ export class PluginHost {
       } catch (error) {
         this.options.logger.error(`Plugin teardown failed: ${state.plugin.id}`, error);
       }
+      // Disposers are also reversed: last registered, first removed.
       for (const disposable of state.disposables.toReversed()) {
         try {
           disposable();
@@ -133,6 +150,7 @@ export class PluginHost {
     this.hooks.clear();
   }
 
+  /** Collects plugin save data. A failing plugin is logged and skipped. */
   collectSaveData(): Record<string, JsonValue> {
     const result: Record<string, JsonValue> = {};
     for (const state of this.states) {
@@ -147,6 +165,7 @@ export class PluginHost {
     return result;
   }
 
+  /** Restores data by plugin id. Unknown ids and plugin errors are ignored. */
   restoreSaveData(data: Record<string, JsonValue>): void {
     for (const state of this.states) {
       const pluginData = data[state.plugin.id];

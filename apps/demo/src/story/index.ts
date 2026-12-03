@@ -1,3 +1,10 @@
+/**
+ * Demo story definition.
+ *
+ * Scenes are small command arrays. The rose scene calls an interlude scene to
+ * demonstrate `call`/`return`, then jumps to the fox scene.
+ */
+
 import { defineStory } from '@rose/bootstrap-web';
 import { desertScene } from './scenes/desert';
 import { foxScene } from './scenes/fox';

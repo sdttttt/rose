@@ -1,3 +1,10 @@
+/**
+ * Options for the host-agnostic runtime constructor.
+ *
+ * Hosts provide every port explicitly. `bootstrap-web` is the web-specific
+ * factory that fills these in with browser adapters.
+ */
+
 import type {
   AssetSource,
   AudioBackend,
@@ -27,8 +34,11 @@ export interface RuntimePorts {
 export interface CreateRuntimeOptions {
   story: StoryInput;
   ports: RuntimePorts;
+  /** Extra plugins, appended after the built-ins unless disabled. */
   plugins?: Plugin[];
+  /** Services provided before any plugin setup runs. */
   extraServices?: Array<[ServiceToken<unknown>, unknown]>;
+  /** Built-in plugin ids to skip: settings, audio, save, history. */
   disableBuiltins?: string[];
   logger?: Logger;
 }

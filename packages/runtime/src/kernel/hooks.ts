@@ -1,3 +1,10 @@
+/**
+ * Synchronous hook registry.
+ *
+ * One failing handler must not stop the others, so emit catches each error and
+ * forwards it to the logger supplied by the plugin host.
+ */
+
 import type { HookHandler, HookRegistry } from '@rose/plugin-sdk';
 
 export class HookRegistryImpl implements HookRegistry {
@@ -23,6 +30,7 @@ export class HookRegistryImpl implements HookRegistry {
   emit(event: string, payload?: unknown): void {
     const set = this.handlers.get(event);
     if (!set) return;
+    // Copy the set so handlers may unsubscribe while being called.
     for (const handler of [...set]) {
       try {
         handler(payload);

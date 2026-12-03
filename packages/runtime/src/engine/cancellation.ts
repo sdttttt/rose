@@ -1,3 +1,10 @@
+/**
+ * One-shot cancellation source.
+ *
+ * The runtime creates a fresh source for every run. Stopping or restoring
+ * cancels the old source so stale async work cannot write into the new state.
+ */
+
 import type { CancellationToken } from '@rose/plugin-sdk';
 
 export class CancellationSource {
@@ -18,6 +25,7 @@ export class CancellationSource {
         return state.reason;
       },
       onAbort(callback) {
+        // Late subscribers still learn that cancellation already happened.
         if (state.aborted) {
           callback();
           return () => {};
@@ -30,6 +38,7 @@ export class CancellationSource {
     };
   }
 
+  /** Cancels once; later calls are ignored. Listeners run synchronously. */
   cancel(reason?: unknown): void {
     if (this.state.aborted) return;
     this.state.aborted = true;

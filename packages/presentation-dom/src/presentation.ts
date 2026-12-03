@@ -1,3 +1,8 @@
+/**
+ * Presentation root: viewport, scaled stage, layer stack, stage, presenter,
+ * and input control. Created once by `bootstrap-web` and disposed with the runtime.
+ */
+
 import type { AssetSource, Clock, EnvPort } from '@rose/plugin-sdk';
 import { el } from './dom/dom';
 import type { InputControl } from './input/service';
