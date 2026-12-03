@@ -1,0 +1,686 @@
+import {
+  cloneJson,
+  nullLogger,
+  type CancellationToken,
+  type CommandHandler,
+  type DialogueLine,
+  type ExecutionSnapshot,
+  type JsonValue,
+  type Logger,
+  type PendingChoiceView,
+  type PendingSnapshot,
+  type Plugin,
+  type RuntimeFacade,
+  type RuntimeModes,
+  type RuntimeStatus,
+  type RuntimeStoryInfo,
+  type SaveRecordV1,
+  type ServiceRegistry,
+} from '@rose/plugin-sdk';
+import { CancellationSource } from '../engine/cancellation';
+import type { ExecutionState, Pending } from '../engine/state';
+import { PluginHost } from '../kernel/plugin-host';
+import { compileStory } from '../script/compile';
+import type { CompiledStory, ResolvedTarget, StoryInput } from '../script/ir';
+import { evaluateExpr, truthy } from '../script/expr';
+import { createAudioPlugin } from '../plugins/audio/audio-plugin';
+import { createHistoryPlugin } from '../plugins/history/history-plugin';
+import { createSavePlugin } from '../plugins/save/save-plugin';
+import { createSettingsPlugin } from '../plugins/settings/settings-plugin';
+import { RuntimeError } from './errors';
+import type { CreateRuntimeOptions } from './options';
+
+const MAX_SYNC_STEPS = 10_000;
+
+function isCompiledStory(story: StoryInput): story is CompiledStory {
+  return story.format === 'lp-story-ir/1';
+}
+
+function createExecutionState(story: CompiledStory, sceneId: string): ExecutionState {
+  return {
+    sceneId,
+    pc: 0,
+    callStack: [],
+    vars: cloneJson(story.variables),
+    usedChoices: [],
+    visitedScenes: { [sceneId]: 1 },
+    pending: null,
+    finished: false,
+  };
+}
+
+function builtinPlugins(): Plugin[] {
+  return [createSettingsPlugin(), createAudioPlugin(), createSavePlugin(), createHistoryPlugin()];
+}
+
+export class Runtime implements RuntimeFacade {
+  private readonly compiled: CompiledStory;
+  private readonly ports: CreateRuntimeOptions['ports'];
+  private readonly logger: Logger;
+  private readonly pluginHost: PluginHost;
+  private readonly storyInfo: RuntimeStoryInfo;
+  private state: ExecutionState | null = null;
+  private source: CancellationSource | null = null;
+  private runPromise: Promise<void> | null = null;
+  private modes: RuntimeModes = { auto: false, skip: false };
+  private currentStatus: RuntimeStatus = 'idle';
+  private destroyed = false;
+  readonly ready: Promise<void>;
+
+  constructor(options: CreateRuntimeOptions) {
+    this.compiled = isCompiledStory(options.story) ? options.story : compileStory(options.story);
+    this.ports = options.ports;
+    this.logger = options.logger ?? nullLogger;
+    this.storyInfo = {
+      id: this.compiled.id,
+      version: this.compiled.version,
+      title: this.compiled.title,
+      fingerprint: this.compiled.fingerprint,
+    };
+
+    const disabled = new Set(options.disableBuiltins ?? []);
+    const plugins = [
+      ...builtinPlugins().filter((plugin) => !disabled.has(plugin.id)),
+      ...(options.plugins ?? []),
+    ];
+
+    this.pluginHost = new PluginHost({
+      runtime: this,
+      host: {
+        clock: this.ports.clock,
+        env: this.ports.env,
+        storage: this.ports.storage,
+        audio: this.ports.audio,
+        assets: this.ports.assets,
+        wasm: this.ports.wasm ?? null,
+      },
+      plugins,
+      logger: this.logger,
+      ...(options.extraServices === undefined ? {} : { extraServices: options.extraServices }),
+    });
+
+    this.ready = this.pluginHost
+      .setup()
+      .then(() => {
+        this.pluginHost.hooks.emit('runtime:ready');
+      })
+      .catch((error: unknown) => {
+        this.currentStatus = 'error';
+        this.logger.error('Runtime setup failed', error);
+        throw error;
+      });
+  }
+
+  get status(): RuntimeStatus {
+    return this.currentStatus;
+  }
+
+  get story(): RuntimeStoryInfo {
+    return this.storyInfo;
+  }
+
+  get services(): ServiceRegistry {
+    return this.pluginHost.services;
+  }
+
+  on(event: string, handler: (payload: unknown) => void): () => void {
+    return this.pluginHost.hooks.on(event, handler);
+  }
+
+  async start(sceneId?: string): Promise<void> {
+    await this.ready;
+    this.assertActive();
+    await this.stopInternal();
+
+    const scene = sceneId ?? this.compiled.entry;
+    if (!this.compiled.scenes[scene]) {
+      throw new RuntimeError('E_UNKNOWN_SCENE', `Unknown scene: ${scene}`);
+    }
+
+    this.state = createExecutionState(this.compiled, scene);
+    this.modes = { auto: false, skip: false };
+    this.ports.presenter.setModes(this.modes);
+    this.currentStatus = 'running';
+    this.pluginHost.hooks.emit('story:start', { sceneId: scene, restore: false });
+    this.pluginHost.hooks.emit('scene:enter', { sceneId: scene });
+
+    this.source = new CancellationSource();
+    const token = this.source.token;
+    this.runPromise = this.runLoop(token);
+    return this.runPromise;
+  }
+
+  async stop(): Promise<void> {
+    await this.ready.catch(() => {});
+    await this.stopInternal();
+  }
+
+  async destroy(): Promise<void> {
+    if (this.destroyed) return;
+    await this.stopInternal();
+    this.pluginHost.hooks.emit('runtime:destroy');
+    await this.pluginHost.teardown();
+    this.ports.presenter.cancel();
+    this.ports.stage.dispose();
+    this.destroyed = true;
+    this.currentStatus = 'destroyed';
+  }
+
+  setModes(patch: Partial<RuntimeModes>): void {
+    this.modes = { ...this.modes, ...patch };
+    this.ports.presenter.setModes(this.modes);
+    this.pluginHost.hooks.emit('mode:change', { ...this.modes });
+  }
+
+  capture(): SaveRecordV1 {
+    if (!this.state) {
+      throw new RuntimeError('E_NOT_STARTED', 'Cannot capture a save before the story starts.');
+    }
+    const pluginData = this.pluginHost.collectSaveData();
+    return {
+      format: 'lp-save',
+      schemaVersion: 1,
+      savedAt: Date.now(),
+      story: { ...this.storyInfo },
+      execution: this.snapshotExecution(this.state),
+      stage: this.ports.stage.capture(),
+      audio: this.ports.audio.capture(),
+      ...(Object.keys(pluginData).length === 0 ? {} : { pluginData }),
+    };
+  }
+
+  async restore(record: SaveRecordV1): Promise<void> {
+    await this.ready;
+    this.assertActive();
+    if (record.format !== 'lp-save' || record.schemaVersion !== 1) {
+      throw new RuntimeError('E_SAVE_FORMAT', 'Unsupported save format.');
+    }
+    if (record.story.id !== this.compiled.id) {
+      throw new RuntimeError('E_SAVE_STORY', 'This save belongs to another story.');
+    }
+    if (record.story.fingerprint !== this.compiled.fingerprint) {
+      this.logger.warn('Save story fingerprint differs from current story.');
+    }
+    this.validateExecution(record.execution);
+
+    await this.stopInternal();
+    this.currentStatus = 'loading';
+    this.pluginHost.hooks.emit('load:before', { storyId: this.compiled.id });
+
+    this.state = {
+      sceneId: record.execution.sceneId,
+      pc: record.execution.pc,
+      callStack: record.execution.callStack.map((entry) => ({ ...entry })),
+      vars: cloneJson(record.execution.vars),
+      usedChoices: [...record.execution.usedChoices],
+      visitedScenes: { ...record.execution.visitedScenes },
+      pending: this.pendingFromSnapshot(record.execution.pending),
+      finished: record.execution.finished,
+    };
+    this.modes = { auto: false, skip: false };
+    this.ports.presenter.setModes(this.modes);
+
+    await this.ports.stage.apply(record.stage, { instant: true });
+    await this.ports.audio.restore(record.audio);
+    this.pluginHost.restoreSaveData(record.pluginData ?? {});
+    this.pluginHost.hooks.emit('load:after', { storyId: this.compiled.id });
+
+    if (this.state.finished) {
+      this.currentStatus = 'finished';
+      return;
+    }
+
+    this.pluginHost.hooks.emit('story:start', {
+      sceneId: this.state.sceneId,
+      restore: true,
+    });
+    this.currentStatus = 'running';
+    this.source = new CancellationSource();
+    const token = this.source.token;
+    this.runPromise = this.runLoop(token);
+    void this.runPromise.catch(() => {});
+  }
+
+  private assertActive(): void {
+    if (this.destroyed) {
+      throw new RuntimeError('E_DESTROYED', 'Runtime has been destroyed.');
+    }
+  }
+
+  private async stopInternal(): Promise<void> {
+    const source = this.source;
+    this.source = null;
+    source?.cancel('stop');
+    this.ports.presenter.cancel();
+    this.ports.audio.stopVoice();
+    this.ports.audio.stopSe();
+    const running = this.runPromise;
+    this.runPromise = null;
+    if (running) {
+      try {
+        await running;
+      } catch {
+        // The run loop reports its own error through runtime:error.
+      }
+    }
+    if (
+      this.currentStatus !== 'idle' &&
+      this.currentStatus !== 'error' &&
+      this.currentStatus !== 'destroyed'
+    ) {
+      this.currentStatus = 'stopped';
+    }
+  }
+
+  private async runLoop(token: CancellationToken): Promise<void> {
+    let steps = 0;
+    try {
+      while (!token.aborted && this.state && !this.state.finished) {
+        if (this.state.pending) {
+          await this.settlePending(token);
+          continue;
+        }
+        await this.executeNext(token);
+        steps += 1;
+        if (steps > MAX_SYNC_STEPS) {
+          throw new RuntimeError('E_INFINITE_LOOP', 'Story exceeded the synchronous step limit.');
+        }
+      }
+      if (token.aborted) {
+        if (this.currentStatus !== 'stopped' && this.currentStatus !== 'destroyed') {
+          this.currentStatus = 'stopped';
+        }
+        return;
+      }
+      if (this.state?.finished) {
+        this.currentStatus = 'finished';
+        this.pluginHost.hooks.emit('story:end', { sceneId: this.state.sceneId });
+      }
+    } catch (error) {
+      if (token.aborted) return;
+      this.currentStatus = 'error';
+      this.logger.error('Runtime error', error);
+      this.pluginHost.hooks.emit('runtime:error', error);
+      throw error;
+    }
+  }
+
+  private async settlePending(token: CancellationToken): Promise<void> {
+    const state = this.state;
+    if (!state?.pending) return;
+    const pending = state.pending;
+
+    if (pending.kind === 'say') {
+      this.currentStatus = 'waiting';
+      const outcome = await this.ports.presenter.say(pending.line, {
+        token,
+        instant: pending.instant,
+      });
+      if (token.aborted) return;
+      this.ports.audio.stopVoice();
+      if (outcome === 'abort') {
+        state.pending = null;
+        return;
+      }
+      state.pending = null;
+      this.currentStatus = 'running';
+      return;
+    }
+
+    if (pending.kind === 'choice') {
+      if (this.modes.auto || this.modes.skip) {
+        this.setModes({ auto: false, skip: false });
+      }
+      this.currentStatus = 'waiting';
+      const selectedId = await this.ports.presenter.choose(
+        pending.prompt,
+        pending.options.map((option) => ({ id: option.id, text: option.text })),
+        { token },
+      );
+      if (token.aborted) return;
+      const selected = pending.options.find((option) => option.id === selectedId);
+      state.pending = null;
+      if (selected) {
+        if (!state.usedChoices.includes(selected.id)) state.usedChoices.push(selected.id);
+        this.pluginHost.hooks.emit('choice:select', {
+          id: selected.id,
+          text: selected.text,
+        });
+        this.gotoTarget(selected.target);
+      }
+      this.currentStatus = 'running';
+      return;
+    }
+
+    this.currentStatus = 'waiting';
+    await this.ports.presenter.wait(pending.remainingMs, token);
+    if (token.aborted) return;
+    state.pending = null;
+    this.currentStatus = 'running';
+  }
+
+  private async executeNext(token: CancellationToken): Promise<void> {
+    const state = this.state;
+    if (!state) return;
+    const scene = this.compiled.scenes[state.sceneId];
+    if (!scene) {
+      throw new RuntimeError('E_UNKNOWN_SCENE', `Unknown scene: ${state.sceneId}`);
+    }
+    if (state.pc < 0 || state.pc >= scene.instructions.length) {
+      if (state.callStack.length > 0) {
+        const target = state.callStack.pop();
+        if (target) this.gotoTarget({ scene: target.sceneId, pc: target.pc });
+      } else {
+        state.finished = true;
+      }
+      return;
+    }
+
+    const instruction = scene.instructions[state.pc];
+    if (!instruction) return;
+
+    switch (instruction.op) {
+      case 'say': {
+        state.pc += 1;
+        const line = this.makeLine(instruction);
+        state.pending = { kind: 'say', line, instant: false };
+        this.pluginHost.hooks.emit('say:show', {
+          sceneId: state.sceneId,
+          speaker: line.speakerName,
+          text: line.text,
+          at: Date.now(),
+        });
+        if (line.voice) {
+          void this.ports.audio.playVoice(line.voice).catch((error: unknown) => {
+            this.logger.warn('Voice playback failed', error);
+          });
+        }
+        return;
+      }
+      case 'choice': {
+        const options: PendingChoiceView[] = [];
+        for (const option of instruction.options) {
+          if (option.once && state.usedChoices.includes(option.id)) continue;
+          if (option.when && !truthy(evaluateExpr(option.when, state.vars))) continue;
+          options.push({ id: option.id, text: option.text, target: { ...option.target } });
+        }
+        state.pc = instruction.endPc;
+        if (options.length === 0) {
+          this.logger.warn('Choice has no visible options', {
+            sceneId: state.sceneId,
+            pc: instruction.endPc,
+          });
+          return;
+        }
+        state.pending = {
+          kind: 'choice',
+          ...(instruction.prompt === undefined ? {} : { prompt: instruction.prompt }),
+          options,
+        };
+        this.pluginHost.hooks.emit('choice:show', {
+          prompt: instruction.prompt,
+          options: options.map((option) => ({ id: option.id, text: option.text })),
+        });
+        return;
+      }
+      case 'wait': {
+        state.pc += 1;
+        state.pending = { kind: 'wait', remainingMs: instruction.ms };
+        return;
+      }
+      case 'set': {
+        state.vars[instruction.variable] = evaluateExpr(instruction.value, state.vars);
+        state.pc += 1;
+        return;
+      }
+      case 'branch': {
+        if (truthy(evaluateExpr(instruction.cond, state.vars))) {
+          state.pc += 1;
+        } else {
+          this.gotoTarget(instruction.elseTarget);
+        }
+        return;
+      }
+      case 'jump': {
+        if (instruction.target.scene !== state.sceneId) state.callStack = [];
+        this.gotoTarget(instruction.target);
+        return;
+      }
+      case 'call': {
+        state.callStack.push({ sceneId: state.sceneId, pc: state.pc + 1 });
+        this.gotoTarget(instruction.target);
+        return;
+      }
+      case 'return': {
+        const target = state.callStack.pop();
+        if (!target) {
+          state.finished = true;
+        } else {
+          this.gotoTarget({ scene: target.sceneId, pc: target.pc });
+        }
+        return;
+      }
+      case 'end': {
+        state.finished = true;
+        return;
+      }
+      case 'bg': {
+        state.pc += 1;
+        await this.ports.stage.background(instruction.asset, instruction.transition, token);
+        return;
+      }
+      case 'show': {
+        state.pc += 1;
+        await this.ports.stage.showCharacter(
+          instruction.slot,
+          instruction.asset,
+          {
+            ...(instruction.at === undefined ? {} : { at: instruction.at }),
+            ...(instruction.transition === undefined ? {} : { transition: instruction.transition }),
+          },
+          token,
+        );
+        return;
+      }
+      case 'hide': {
+        state.pc += 1;
+        await this.ports.stage.hideCharacter(instruction.slot, instruction.transition, token);
+        return;
+      }
+      case 'fade': {
+        state.pc += 1;
+        await this.ports.stage.fade(
+          instruction.to,
+          {
+            ...(instruction.color === undefined ? {} : { color: instruction.color }),
+            ...(instruction.durationMs === undefined ? {} : { durationMs: instruction.durationMs }),
+          },
+          token,
+        );
+        return;
+      }
+      case 'command': {
+        state.pc += 1;
+        const handler = this.pluginHost.commands.get(instruction.name);
+        if (!handler) {
+          this.logger.warn(`Unknown command at runtime: ${instruction.name}`);
+          return;
+        }
+        this.pluginHost.hooks.emit('command:before', {
+          name: instruction.name,
+          args: instruction.args,
+        });
+        await handler(instruction.args as JsonValue, this.commandContext(token));
+        this.pluginHost.hooks.emit('command:after', {
+          name: instruction.name,
+          args: instruction.args,
+        });
+        return;
+      }
+      default: {
+        const exhaustive: never = instruction;
+        throw new RuntimeError(
+          'E_INSTRUCTION',
+          `Unknown instruction: ${JSON.stringify(exhaustive)}`,
+        );
+      }
+    }
+  }
+
+  private makeLine(instruction: { speaker?: string; text: string; voice?: string }): DialogueLine {
+    const speakerId = instruction.speaker;
+    const definition = speakerId ? this.compiled.characters[speakerId] : undefined;
+    return {
+      text: instruction.text,
+      ...(speakerId === undefined ? {} : { speakerId }),
+      ...(definition === undefined
+        ? speakerId === undefined
+          ? {}
+          : { speakerName: speakerId }
+        : {
+            speakerName: definition.name,
+            ...(definition.color === undefined ? {} : { speakerColor: definition.color }),
+          }),
+      ...(instruction.voice === undefined ? {} : { voice: instruction.voice }),
+    };
+  }
+
+  private commandContext(token: CancellationToken) {
+    const state = this.state;
+    if (!state) throw new RuntimeError('E_NOT_STARTED', 'Runtime has no active state.');
+    return {
+      signal: token,
+      vars: state.vars,
+      setVar: (name: string, value: JsonValue) => {
+        state.vars[name] = value;
+      },
+      services: this.pluginHost.services,
+      stage: this.ports.stage,
+      wait: (ms: number) => this.wait(ms, token),
+    };
+  }
+
+  private wait(ms: number, token: CancellationToken): Promise<void> {
+    return new Promise((resolve) => {
+      if (ms <= 0 || token.aborted) {
+        resolve();
+        return;
+      }
+      let disposed = false;
+      let timer = 0;
+      const dispose = (): void => {
+        if (disposed) return;
+        disposed = true;
+        this.ports.clock.clearTimeout(timer);
+        off();
+        resolve();
+      };
+      const off = token.onAbort(dispose);
+      timer = this.ports.clock.setTimeout(dispose, ms);
+    });
+  }
+
+  private gotoTarget(target: ResolvedTarget): void {
+    const state = this.state;
+    if (!state) return;
+    if (target.scene !== state.sceneId) {
+      const previous = state.sceneId;
+      this.pluginHost.hooks.emit('scene:exit', { sceneId: previous });
+      state.sceneId = target.scene;
+      state.pc = target.pc;
+      state.visitedScenes[target.scene] = (state.visitedScenes[target.scene] ?? 0) + 1;
+      this.pluginHost.hooks.emit('scene:enter', { sceneId: target.scene });
+      return;
+    }
+    state.pc = target.pc;
+  }
+
+  private snapshotExecution(state: ExecutionState): ExecutionSnapshot {
+    return {
+      sceneId: state.sceneId,
+      pc: state.pc,
+      callStack: state.callStack.map((entry) => ({ ...entry })),
+      vars: cloneJson(state.vars),
+      usedChoices: [...state.usedChoices],
+      visitedScenes: { ...state.visitedScenes },
+      pending: this.snapshotPending(state.pending),
+      finished: state.finished,
+    };
+  }
+
+  private snapshotPending(pending: Pending | null): PendingSnapshot | null {
+    if (!pending) return null;
+    if (pending.kind === 'say') {
+      return { kind: 'say', line: { ...pending.line } };
+    }
+    if (pending.kind === 'choice') {
+      return {
+        kind: 'choice',
+        ...(pending.prompt === undefined ? {} : { prompt: pending.prompt }),
+        options: pending.options.map((option) => ({
+          id: option.id,
+          text: option.text,
+          target: { ...option.target },
+        })),
+      };
+    }
+    return { kind: 'wait', remainingMs: pending.remainingMs };
+  }
+
+  private pendingFromSnapshot(pending: PendingSnapshot | null): Pending | null {
+    if (!pending) return null;
+    if (pending.kind === 'say') {
+      return { kind: 'say', line: { ...pending.line }, instant: true };
+    }
+    if (pending.kind === 'choice') {
+      for (const option of pending.options) {
+        this.validateTarget(option.target);
+      }
+      return {
+        kind: 'choice',
+        ...(pending.prompt === undefined ? {} : { prompt: pending.prompt }),
+        options: pending.options.map((option) => ({
+          id: option.id,
+          text: option.text,
+          target: { ...option.target },
+        })),
+      };
+    }
+    return { kind: 'wait', remainingMs: Math.max(0, pending.remainingMs) };
+  }
+
+  private validateExecution(execution: ExecutionSnapshot): void {
+    const scene = this.compiled.scenes[execution.sceneId];
+    if (!scene) {
+      throw new RuntimeError(
+        'E_SAVE_SCENE',
+        `Save references an unknown scene: ${execution.sceneId}`,
+      );
+    }
+    if (execution.pc < 0 || execution.pc > scene.instructions.length) {
+      throw new RuntimeError('E_SAVE_PC', 'Save program counter is out of range.');
+    }
+    for (const entry of execution.callStack) {
+      this.validateTarget({ scene: entry.sceneId, pc: entry.pc });
+    }
+    if (execution.pending?.kind === 'choice') {
+      for (const option of execution.pending.options) this.validateTarget(option.target);
+    }
+  }
+
+  private validateTarget(target: ResolvedTarget): void {
+    const scene = this.compiled.scenes[target.scene];
+    if (!scene || target.pc < 0 || target.pc > scene.instructions.length) {
+      throw new RuntimeError(
+        'E_SAVE_TARGET',
+        `Save references an invalid target: ${target.scene}#${target.pc}`,
+      );
+    }
+  }
+}
+
+export function createRuntime(options: CreateRuntimeOptions): Runtime {
+  return new Runtime(options);
+}
+
+export type { CommandHandler };

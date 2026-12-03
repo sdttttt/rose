@@ -1,0 +1,448 @@
+.lp-viewport,
+.lp-viewport * {
+  box-sizing: border-box;
+}
+
+.lp-viewport {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #05070d;
+  color: var(--lp-text-color, #f7f0e2);
+  font-family: var(--lp-font, serif);
+  user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.lp-viewport [hidden] {
+  display: none !important;
+}
+
+.lp-stage {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%) scale(var(--lp-scale, 1));
+  transform-origin: center center;
+  overflow: hidden;
+  background: #05070d;
+  will-change: transform;
+}
+
+.lp-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.lp-layer-interactive {
+  pointer-events: auto;
+}
+
+.lp-bg-slot {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity;
+}
+
+.lp-bg-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.lp-character {
+  position: absolute;
+  bottom: 0;
+  height: 84%;
+  transform-origin: bottom center;
+  opacity: 0;
+  pointer-events: none;
+  will-change: opacity, transform;
+}
+
+.lp-character-image {
+  display: block;
+  height: 100%;
+  width: auto;
+  max-width: none;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.lp-dialogue {
+  position: absolute;
+  left: 7%;
+  right: 7%;
+  bottom: 4.5%;
+  min-height: 21%;
+  padding: 34px 46px 48px;
+  background: var(--lp-box-bg, rgba(8, 14, 28, 0.86));
+  border: 2px solid var(--lp-box-border, rgba(255, 209, 102, 0.42));
+  border-radius: 20px;
+  box-shadow: 0 20px 70px rgba(0, 0, 0, 0.5);
+}
+
+.lp-nameplate {
+  display: inline-block;
+  margin-bottom: 12px;
+  color: var(--lp-accent, #ffd166);
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+
+.lp-text {
+  min-height: 84px;
+  color: var(--lp-text-color, #f7f0e2);
+  font-size: 36px;
+  line-height: 1.72;
+  letter-spacing: 0.02em;
+  white-space: pre-wrap;
+}
+
+.lp-indicator {
+  position: absolute;
+  right: 34px;
+  bottom: 20px;
+  color: var(--lp-accent, #ffd166);
+  font-size: 22px;
+}
+
+.lp-choice-prompt {
+  position: absolute;
+  left: 50%;
+  top: 22%;
+  transform: translateX(-50%);
+  padding: 14px 28px;
+  background: rgba(6, 10, 20, 0.78);
+  border: 1px solid var(--lp-box-border, rgba(255, 209, 102, 0.42));
+  border-radius: 999px;
+  color: var(--lp-text-color, #f7f0e2);
+  font-size: 28px;
+  pointer-events: none;
+}
+
+.lp-choices {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 22px;
+  padding: 0 16%;
+  pointer-events: none;
+}
+
+.lp-choice {
+  min-width: 56%;
+  max-width: 82%;
+  padding: 22px 40px;
+  background: var(--lp-choice-bg, rgba(13, 22, 44, 0.9));
+  border: 2px solid var(--lp-box-border, rgba(255, 209, 102, 0.42));
+  border-radius: 14px;
+  color: var(--lp-text-color, #f7f0e2);
+  font-family: inherit;
+  font-size: 30px;
+  line-height: 1.4;
+  text-align: center;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.lp-choice:hover,
+.lp-choice:focus-visible {
+  background: var(--lp-choice-hover, rgba(38, 54, 92, 0.96));
+  border-color: var(--lp-accent, #ffd166);
+  outline: none;
+}
+
+.lp-quickbar {
+  position: absolute;
+  top: 26px;
+  right: 28px;
+  display: flex;
+  gap: 10px;
+  pointer-events: auto;
+}
+
+.lp-quick-button,
+.lp-button,
+.lp-icon-button,
+.lp-tab {
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.lp-quick-button,
+.lp-button {
+  padding: 10px 18px;
+  background: rgba(8, 14, 28, 0.78);
+  border: 1px solid var(--lp-box-border, rgba(255, 209, 102, 0.42));
+  border-radius: 10px;
+  color: var(--lp-text-color, #f7f0e2);
+  font-size: 20px;
+}
+
+.lp-quick-button.is-active {
+  background: var(--lp-accent, #ffd166);
+  color: #07101f;
+  border-color: var(--lp-accent, #ffd166);
+}
+
+.lp-button-quiet {
+  opacity: 0.72;
+}
+
+.lp-button:hover,
+.lp-quick-button:hover,
+.lp-tab:hover {
+  border-color: var(--lp-accent, #ffd166);
+}
+
+.lp-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6%;
+  background: rgba(2, 5, 12, 0.68);
+  pointer-events: auto;
+}
+
+.lp-modal {
+  display: flex;
+  flex-direction: column;
+  width: 80%;
+  max-height: 82%;
+  overflow: hidden;
+  background: #0b1224;
+  border: 2px solid var(--lp-box-border, rgba(255, 209, 102, 0.42));
+  border-radius: 18px;
+  box-shadow: 0 30px 100px rgba(0, 0, 0, 0.65);
+  pointer-events: auto;
+}
+
+.lp-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22px 30px;
+  border-bottom: 1px solid rgba(255, 209, 102, 0.16);
+}
+
+.lp-modal-title {
+  margin: 0;
+  color: var(--lp-accent, #ffd166);
+  font-size: 30px;
+  letter-spacing: 0.08em;
+}
+
+.lp-icon-button {
+  width: 46px;
+  height: 46px;
+  background: transparent;
+  border: none;
+  color: var(--lp-text-color, #f7f0e2);
+  font-size: 38px;
+  line-height: 1;
+}
+
+.lp-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 14px 30px 0;
+  border-bottom: 1px solid rgba(255, 209, 102, 0.16);
+}
+
+.lp-tab {
+  padding: 12px 22px;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: rgba(247, 240, 226, 0.65);
+  font-size: 23px;
+}
+
+.lp-tab.is-active {
+  border-color: var(--lp-accent, #ffd166);
+  color: var(--lp-accent, #ffd166);
+}
+
+.lp-panel {
+  flex: 1;
+  padding: 24px 30px 30px;
+  overflow-y: auto;
+  font-size: 23px;
+}
+
+.lp-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.lp-panel-title {
+  margin: 0 0 16px;
+  color: var(--lp-text-color, #f7f0e2);
+  font-size: 26px;
+  font-weight: 600;
+}
+
+.lp-empty {
+  margin: 12px 0;
+  color: rgba(247, 240, 226, 0.55);
+  font-size: 22px;
+}
+
+.lp-save-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  padding: 16px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.lp-save-info {
+  min-width: 0;
+}
+
+.lp-save-name {
+  font-size: 24px;
+  color: var(--lp-text-color, #f7f0e2);
+}
+
+.lp-save-meta {
+  margin-top: 4px;
+  overflow: hidden;
+  color: rgba(247, 240, 226, 0.55);
+  font-size: 19px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lp-save-actions {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+
+.lp-setting {
+  display: block;
+  padding: 12px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.lp-setting-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 22px;
+}
+
+.lp-setting-value {
+  color: var(--lp-accent, #ffd166);
+}
+
+.lp-setting-label {
+  color: var(--lp-text-color, #f7f0e2);
+}
+
+.lp-range {
+  width: 100%;
+  margin-top: 12px;
+  accent-color: var(--lp-accent, #ffd166);
+}
+
+.lp-setting-inline {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 22px;
+}
+
+.lp-checkbox {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--lp-accent, #ffd166);
+}
+
+.lp-history {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 52vh;
+  padding-right: 8px;
+  overflow-y: auto;
+}
+
+.lp-history-entry {
+  padding: 14px 18px;
+  background: rgba(255, 255, 255, 0.035);
+  border-left: 3px solid var(--lp-accent, #ffd166);
+  border-radius: 8px;
+}
+
+.lp-history-speaker {
+  margin-bottom: 5px;
+  color: var(--lp-accent, #ffd166);
+  font-size: 20px;
+}
+
+.lp-history-text {
+  color: var(--lp-text-color, #f7f0e2);
+  font-size: 22px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.lp-toasts {
+  position: absolute;
+  bottom: 4%;
+  left: 50%;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.lp-toast {
+  padding: 12px 22px;
+  background: rgba(8, 14, 28, 0.92);
+  border: 1px solid var(--lp-box-border, rgba(255, 209, 102, 0.42));
+  border-radius: 10px;
+  color: var(--lp-text-color, #f7f0e2);
+  font-size: 20px;
+  white-space: nowrap;
+}
+
+.lp-transition {
+  position: absolute;
+  inset: 0;
+  background: #05070d;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.lp-choice:focus-visible,
+.lp-quick-button:focus-visible,
+.lp-button:focus-visible,
+.lp-tab:focus-visible,
+.lp-icon-button:focus-visible {
+  outline: 2px solid var(--lp-accent, #ffd166);
+  outline-offset: 3px;
+}

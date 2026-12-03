@@ -1,0 +1,16 @@
+{
+  "name": "@rose/presentation-dom",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": [
+    "*.css"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./style.css": "./src/styles/runtime.css"
+  },
+  "dependencies": {
+    "@rose/plugin-sdk": "workspace:*"
+  }
+}

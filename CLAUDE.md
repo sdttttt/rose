@@ -1,0 +1,125 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## 常用命令
+
+```bash
+bun install              # 安装 workspace 依赖
+bun run dev              # 启动 apps/demo 的 Vite 开发服务器（默认 :5173）
+bun run build            # 只构建 apps/demo -> apps/demo/dist
+bun run preview          # 预览构建后的 demo（默认 :4173）
+bun run check            # typecheck + core typecheck + oxlint + oxfmt 检查 + vitest
+bun run typecheck        # 全仓类型检查，包含 DOM 类型库
+bun run typecheck:core   # 仅 plugin-sdk + runtime，不包含 DOM 类型库
+bun run lint             # oxlint
+bun run format           # oxfmt（会写入）
+bun run format:check     # oxfmt --check
+bun run test             # vitest run
+bun run test:watch       # vitest watch
+bun run generate:audio   # 重新生成 demo 的占位 WAV 音频
+```
+
+运行单个测试文件或测试名：
+
+```bash
+bunx vitest run packages/runtime/test/compile.test.ts
+bunx vitest run -t "captures a pending say for save games"
+bunx vitest run --project unit
+bunx vitest run --project dom
+```
+
+`bun run build` **不会**构建各个包（package library build）；workspace 包通过各自的 `exports` 直接消费 `src/*.ts`，只有 demo 会被 Vite 打包。
+
+## 架构
+
+Monorepo 依赖方向（从左到右）：
+
+```text
+apps/demo
+  -> @rose/bootstrap-web
+       -> @rose/runtime            -> @rose/plugin-sdk
+       -> @rose/presentation-dom   -> @rose/plugin-sdk
+       -> clock-web / env-web / assets-web / storage-web / audio-web / wasm-web
+            -> @rose/plugin-sdk
+```
+
+- `plugin-sdk`：宿主无关的契约层，包含端口、Plugin/Service/Command/Hook 类型、存档快照类型与 WASM 桥。
+- `runtime`：无宿主核心，包含编译器、扁平 IR、解释器、插件内核，以及内置的 settings/audio/save/history 插件。
+- `presentation-dom`：唯一负责 DOM 渲染的包，包含舞台、Presenter、输入、默认 UI、主题与 CSS。
+- `bootstrap-web`：唯一的 Web 组装入口。`createWebRuntime()` 会编译剧本、创建适配器与 `DomPresentation`，再调用 `createRuntime()`；它还包装了 `runtime.destroy()`，确保 runtime 销毁后清理表现层。
+- `apps/demo` 不应手动拼装适配器；只使用 `bootstrap-web` 暴露的 `createWebRuntime()` 与 `defineStory()`。
+
+### 核心数据流
+
+```text
+StorySource（可嵌套的 JSON/TS）
+  -> compileStory()
+CompiledStory（扁平指令、label -> pc、已解析目标、指纹）
+  -> Runtime 解释器
+       ExecutionState + Pending（say/choice/wait）+ CancellationToken
+  -> 端口
+       StagePort/PresenterPort -> presentation-dom
+       Clock/EnvPort          -> clock-web/env-web
+       StorageAdapter         -> storage-web（IndexedDB）
+       AudioBackend           -> audio-web（HTMLMediaElement）
+```
+
+编译器必须保持的规则：
+
+- `pc` 就是指令数组下标。
+- `label` 不产生运行指令，只记录位置。
+- `jump`/`call` 会解析为 `{ scene, pc }`；跨场景 `jump` 清空调用栈，`call` 压栈，`return` 弹栈。
+- `if` 编译为 `branch` + `jump`。
+- `choice` 的选项体内联在 choice 指令之后，每个选项体末尾补跳到 `endPc`。
+- `fingerprint` 是对 source 计算的 FNV-1a；读档时指纹不一致仅警告，故事 id 不一致会抛错。
+
+解释器必须保持的规则：
+
+- `ExecutionState` 必须保持可 JSON 序列化。
+- `say`/`choice`/`wait` 写入 `Pending`，由 Presenter 结算；视觉指令会在 await 动画前先提交目标语义状态。
+- 启动/读档/停止统一使用 `CancellationToken`；每次 await 后都要检查 token，防止旧运行写入新状态。
+- `Runtime.start()` 的 Promise 在运行结束（finished/stopped/error）时 resolve，而不是启动时；UI 侧调用时不要 await。`Runtime.restore()` 在恢复完成、启动运行后 resolve。
+
+### 插件
+
+- 插件通过 `createRuntime({ plugins })` 或 `createWebRuntime({ plugins })` 静态注册。
+- 内置插件顺序：settings 10、audio 20、save 30、history 40；默认 UI 是 order 90，位于 `presentation-dom`。
+- `PluginContext` 提供 `host` 端口、按插件命名空间隔离的 `storage`、command/hook/service 注册表，以及用于统一注销的 `track()`。
+- `collectSaveData()` / `restoreSaveData()` 负责把插件状态存入 `SaveRecordV1.pluginData`。
+- `bootstrap-web` 通过 `extraServices` 注入 `LayerServiceToken` 与 `InputControlToken`；DOM 相关的 UI 服务应保留在 `presentation-dom`。
+
+### 存档模型
+
+- `SaveRecordV1` 包含故事元信息、`ExecutionState`、语义化的 `StageSnapshot`（背景 + 立绘槽位，不含 DOM）、BGM 位置与插件数据。
+- Web 端使用 IndexedDB（`storage-web`）；键按 demo/插件命名空间划分，例如 `save:auto`、`save:1`。
+- 自动存档在进入场景、完成选项、每第 5 次 `say:show` 时调度。
+- 不要序列化 DOM 节点、动画中间态或 Web Audio 对象。读档时应直接应用舞台终态，并完整显示 pending 文本，而不是重播打字机。
+
+### Web 约束
+
+- `tsconfig.core.json` 故意不引入 DOM 类型库。浏览器全局对象只能出现在 `presentation-dom` 或 `*-web` 适配器中，不要放进 `plugin-sdk` / `runtime`。
+- Web 动画统一使用 `Clock.requestFrame` 驱动的 JS 补间；不要引入 WAAPI 或 CSS animation。
+- V1 音频只使用 `HTMLMediaElement`，不要引入 Web Audio API。
+- 剧本/用户文本一律使用 `textContent`，禁止 `innerHTML`。
+- 舞台使用固定 1920×1080 设计坐标系，缩放由 `env-web` + `presentation-dom` 计算。
+- 交互元素必须带 `data-lp-ui`，否则 `InputRouter` 会把点击当成“推进对话”。
+- UI 样式使用 `lp-` 前缀与 CSS 变量隔离；为兼容 WebView，避免使用 `@layer`。
+
+## 新增包与 import
+
+Bun 使用隔离式 workspace 链接：一个包只能 import 自己 `package.json` 的 `dependencies` 中声明为 `workspace:*` 的内部包。新增内部依赖后必须运行 `bun install`。`apps/demo` 直接依赖 `presentation-dom`，就是为了能够 import 它的 CSS。
+
+## 测试
+
+- `vitest.config.ts` 定义两个 project：`unit`（Node 环境）与 `dom`（happy-dom 环境）。
+- Runtime 的测试 fakes 与 `createTestHarness()` 位于 `packages/runtime/src/testing/index.ts`。
+- 编译器测试在 `packages/runtime/test`；DOM helper 测试在 `packages/presentation-dom/test`。
+- `bun run check` 是交付前门槛，包含格式检查；如果改了格式，先运行 `bun run format`。
+
+## 当前范围与已知缺口
+
+- `storage-mygo`（bbolt）尚未实现。
+- WASM 只有契约与基础版 `wasm-web` 桥，没有接入 Rust 模块。
+- V1 明确不包含：文本内联标记、调试面板、热重载、外部插件动态加载、Canvas/WebGL 特效、存档缩略图、自制 DSL。
+- Demo 剧本与资源位于 `apps/demo/src/story` 与 `apps/demo/public/assets`。

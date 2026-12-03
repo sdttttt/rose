@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0a1024"/>
+      <stop offset="0.45" stop-color="#2a2a4a"/>
+      <stop offset="0.72" stop-color="#7a5a4a"/>
+      <stop offset="1" stop-color="#d7a35f"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffe3a3"/>
+      <stop offset="0.55" stop-color="#ffc86b" stop-opacity="0.65"/>
+      <stop offset="1" stop-color="#ffb347" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="hillFar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6a4d3c"/>
+      <stop offset="1" stop-color="#3a2a24"/>
+    </linearGradient>
+    <linearGradient id="hillMid" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8a5f36"/>
+      <stop offset="1" stop-color="#4a3020"/>
+    </linearGradient>
+    <linearGradient id="field" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c08a42"/>
+      <stop offset="0.5" stop-color="#9a652f"/>
+      <stop offset="1" stop-color="#5c3a1e"/>
+    </linearGradient>
+    <linearGradient id="wheat" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#6b441f" stop-opacity="0.1"/>
+      <stop offset="0.6" stop-color="#e0a84e" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffe0a0" stop-opacity="0.9"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1920" height="1080" fill="url(#sky)"/>
+  <g fill="#f7f0e2">
+    <circle cx="160" cy="100" r="2" opacity="0.8"/>
+    <circle cx="360" cy="190" r="1.4" opacity="0.5"/>
+    <circle cx="560" cy="80" r="1.7" opacity="0.65"/>
+    <circle cx="760" cy="220" r="1.2" opacity="0.4"/>
+    <circle cx="980" cy="120" r="2" opacity="0.7"/>
+    <circle cx="1180" cy="60" r="1.4" opacity="0.55"/>
+    <circle cx="1400" cy="180" r="1.8" opacity="0.65"/>
+    <circle cx="1620" cy="90" r="1.3" opacity="0.45"/>
+    <circle cx="1800" cy="160" r="1.6" opacity="0.6"/>
+  </g>
+  <circle cx="1380" cy="560" r="240" fill="url(#sun)"/>
+  <circle cx="1380" cy="560" r="86" fill="#ffe9b0" opacity="0.9"/>
+
+  <path d="M0 700 C 280 640, 520 690, 780 660 C 1040 630, 1320 690, 1920 640 L1920 1080 L0 1080 Z" fill="url(#hillFar)"/>
+  <path d="M0 790 C 260 720, 520 790, 800 750 C 1100 708, 1380 780, 1920 720 L1920 1080 L0 1080 Z" fill="url(#hillMid)"/>
+  <path d="M0 870 C 320 800, 620 880, 960 840 C 1300 800, 1600 870, 1920 820 L1920 1080 L0 1080 Z" fill="url(#field)"/>
+
+  <g stroke="url(#wheat)" stroke-width="3" stroke-linecap="round" opacity="0.8">
+    <path d="M120 1060 C 130 960, 124 900, 140 840"/>
+    <path d="M170 1070 C 180 980, 172 910, 196 860"/>
+    <path d="M230 1070 C 238 970, 230 910, 250 850"/>
+    <path d="M300 1080 C 310 980, 300 920, 326 862"/>
+    <path d="M380 1080 C 390 990, 378 930, 404 872"/>
+    <path d="M460 1080 C 470 980, 458 920, 486 866"/>
+    <path d="M560 1080 C 570 990, 556 930, 582 880"/>
+    <path d="M680 1080 C 690 990, 676 930, 704 884"/>
+    <path d="M820 1080 C 830 990, 816 930, 844 886"/>
+    <path d="M960 1080 C 970 990, 956 930, 984 886"/>
+    <path d="M1100 1080 C 1110 990, 1096 930, 1124 886"/>
+    <path d="M1240 1080 C 1250 990, 1236 930, 1264 886"/>
+    <path d="M1380 1080 C 1390 990, 1376 930, 1404 886"/>
+    <path d="M1520 1080 C 1530 990, 1516 930, 1544 886"/>
+    <path d="M1660 1080 C 1670 990, 1656 930, 1684 886"/>
+    <path d="M1780 1080 C 1790 990, 1776 930, 1804 886"/>
+    <path d="M1880 1080 C 1890 990, 1876 930, 1904 886"/>
+  </g>
+
+  <g fill="#ffd166" opacity="0.7">
+    <circle cx="420" cy="930" r="2"/>
+    <circle cx="760" cy="960" r="1.6"/>
+    <circle cx="1180" cy="940" r="1.8"/>
+    <circle cx="1600" cy="950" r="1.4"/>
+  </g>
+</svg>

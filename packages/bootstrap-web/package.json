@@ -1,0 +1,21 @@
+{
+  "name": "@rose/bootstrap-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@rose/assets-web": "workspace:*",
+    "@rose/audio-web": "workspace:*",
+    "@rose/clock-web": "workspace:*",
+    "@rose/env-web": "workspace:*",
+    "@rose/plugin-sdk": "workspace:*",
+    "@rose/presentation-dom": "workspace:*",
+    "@rose/runtime": "workspace:*",
+    "@rose/storage-web": "workspace:*",
+    "@rose/wasm-web": "workspace:*"
+  }
+}

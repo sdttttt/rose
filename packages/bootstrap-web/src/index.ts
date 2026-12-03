@@ -1,0 +1,135 @@
+import type {
+  AssetSource,
+  AudioBackend,
+  Clock,
+  EnvPort,
+  Logger,
+  Plugin,
+  StorageAdapter,
+  WasmBridge,
+} from '@rose/plugin-sdk';
+import { SettingsServiceToken } from '@rose/plugin-sdk';
+import { createRuntime, compileStory, type CompiledStory, type StoryInput } from '@rose/runtime';
+import type { Runtime } from '@rose/runtime';
+import {
+  createDefaultUiPlugin,
+  DomPresentation,
+  InputControlToken,
+  LayerServiceToken,
+  type PresentationPreferences,
+  type ThemeTokens,
+} from '@rose/presentation-dom';
+import { WebClock } from '@rose/clock-web';
+import { WebEnv } from '@rose/env-web';
+import { WebAssets } from '@rose/assets-web';
+import { IndexedDbStorage } from '@rose/storage-web';
+import { HtmlAudioBackend } from '@rose/audio-web';
+
+export interface CreateWebRuntimeOptions {
+  root: HTMLElement;
+  story: StoryInput;
+  theme?: Partial<ThemeTokens>;
+  storage?: StorageAdapter;
+  audio?: AudioBackend;
+  clock?: Clock;
+  env?: EnvPort;
+  assets?: AssetSource;
+  wasm?: WasmBridge;
+  plugins?: Plugin[];
+  disableBuiltins?: string[];
+  logger?: Logger;
+  databaseName?: string;
+}
+
+const consoleLogger: Logger = {
+  debug: (...args) => console.debug('[rose]', ...args),
+  info: (...args) => console.info('[rose]', ...args),
+  warn: (...args) => console.warn('[rose]', ...args),
+  error: (...args) => console.error('[rose]', ...args),
+};
+
+function isCompiled(story: StoryInput): story is CompiledStory {
+  return story.format === 'lp-story-ir/1';
+}
+
+export function createWebRuntime(options: CreateWebRuntimeOptions): Runtime {
+  const compiled = isCompiled(options.story) ? options.story : compileStory(options.story);
+  const clock = options.clock ?? new WebClock();
+  const env = options.env ?? new WebEnv(options.root);
+  const assets = options.assets ?? new WebAssets({ manifest: compiled.assets });
+  const storage =
+    options.storage ?? new IndexedDbStorage({ databaseName: options.databaseName ?? 'lp-runtime' });
+  const audio = options.audio ?? new HtmlAudioBackend({ assets, clock });
+
+  let runtime: Runtime | undefined;
+  const getPreferences = (): PresentationPreferences => {
+    const settings = runtime?.services.tryGet(SettingsServiceToken)?.get();
+    return {
+      textSpeed: settings?.textSpeed ?? 36,
+      autoDelayMs: settings?.autoDelayMs ?? 900,
+    };
+  };
+
+  const presentation = new DomPresentation({
+    root: options.root,
+    clock,
+    env,
+    assets,
+    design: compiled.design,
+    ...(options.theme === undefined ? {} : { theme: options.theme }),
+    getPreferences,
+  });
+
+  const disabled = new Set(options.disableBuiltins ?? []);
+  const plugins: Plugin[] = [];
+  if (!disabled.has('default-ui')) plugins.push(createDefaultUiPlugin());
+  plugins.push(...(options.plugins ?? []));
+
+  runtime = createRuntime({
+    story: compiled,
+    ports: {
+      clock,
+      env,
+      storage,
+      audio,
+      assets,
+      stage: presentation.stage,
+      presenter: presentation.presenter,
+      ...(options.wasm === undefined ? {} : { wasm: options.wasm }),
+    },
+    plugins,
+    extraServices: [
+      [LayerServiceToken, presentation.layers],
+      [InputControlToken, presentation.input],
+    ],
+    ...(options.disableBuiltins === undefined ? {} : { disableBuiltins: options.disableBuiltins }),
+    logger: options.logger ?? consoleLogger,
+  });
+
+  const originalDestroy = runtime.destroy.bind(runtime);
+  runtime.destroy = async (): Promise<void> => {
+    try {
+      await originalDestroy();
+    } finally {
+      presentation.dispose();
+    }
+  };
+
+  return runtime;
+}
+
+export { defineStory } from '@rose/runtime';
+export type {
+  CompiledStory,
+  StoryInput,
+  StorySource,
+  SourceCommand,
+  ChoiceOptionSource,
+  Expr,
+  Runtime,
+} from '@rose/runtime';
+export type { ThemeTokens, PresentationPreferences } from '@rose/presentation-dom';
+export type { Plugin, Logger, SaveService } from '@rose/plugin-sdk';
+
+export { SaveServiceToken, SettingsServiceToken, HistoryServiceToken } from '@rose/plugin-sdk';
+export { InputControlToken, LayerServiceToken } from '@rose/presentation-dom';

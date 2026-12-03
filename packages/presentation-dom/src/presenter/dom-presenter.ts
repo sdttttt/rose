@@ -1,0 +1,310 @@
+import type {
+  CancellationToken,
+  ChoiceView,
+  Clock,
+  DialogueLine,
+  PresenterPort,
+  SayOutcome,
+} from '@rose/plugin-sdk';
+import { clear, el } from '../dom/dom';
+import { InputRouter } from '../input/router';
+import type { LayerService } from '../stage/layers';
+import { Typewriter } from './typewriter';
+
+export interface PresentationPreferences {
+  textSpeed: number;
+  autoDelayMs: number;
+}
+
+export interface DomPresenterOptions {
+  layers: LayerService;
+  clock: Clock;
+  root: HTMLElement;
+  getPreferences?: () => PresentationPreferences;
+}
+
+interface ActiveSay {
+  token: CancellationToken;
+  resolve: (outcome: SayOutcome) => void;
+  offAbort: () => void;
+  typingDone: boolean;
+  settled: boolean;
+  autoTimer: number | null;
+  skipTimer: number | null;
+}
+
+interface ActiveChoice {
+  resolve: (id: string) => void;
+  offAbort: () => void;
+  settled: boolean;
+  keydown: (event: KeyboardEvent) => void;
+}
+
+const DEFAULT_PREFERENCES: PresentationPreferences = {
+  textSpeed: 36,
+  autoDelayMs: 900,
+};
+
+export class DomPresenter implements PresenterPort {
+  private readonly dialogue: HTMLDivElement;
+  private readonly nameplate: HTMLDivElement;
+  private readonly text: HTMLDivElement;
+  private readonly indicator: HTMLSpanElement;
+  private readonly choices: HTMLDivElement;
+  private readonly prompt: HTMLDivElement;
+  private readonly typewriter: Typewriter;
+  private readonly input: InputRouter;
+  private modes = { auto: false, skip: false };
+  private activeSay: ActiveSay | null = null;
+  private activeChoice: ActiveChoice | null = null;
+
+  constructor(private readonly options: DomPresenterOptions) {
+    const textLayer = options.layers.get('text');
+    const choiceLayer = options.layers.get('choices');
+
+    this.dialogue = el('div', { className: 'lp-dialogue' });
+    this.dialogue.setAttribute('role', 'log');
+    this.dialogue.hidden = true;
+
+    this.nameplate = el('div', { className: 'lp-nameplate' });
+    this.nameplate.hidden = true;
+
+    this.text = el('div', { className: 'lp-text' });
+    this.text.setAttribute('aria-live', 'off');
+
+    this.indicator = el('span', { className: 'lp-indicator', text: '▼' });
+    this.indicator.hidden = true;
+
+    this.dialogue.appendChild(this.nameplate);
+    this.dialogue.appendChild(this.text);
+    this.dialogue.appendChild(this.indicator);
+    textLayer.appendChild(this.dialogue);
+
+    this.choices = el('div', { className: 'lp-choices', dataset: { lpUi: 'true' } });
+    this.choices.hidden = true;
+    this.prompt = el('div', { className: 'lp-choice-prompt', dataset: { lpUi: 'true' } });
+    this.prompt.hidden = true;
+    choiceLayer.appendChild(this.prompt);
+    choiceLayer.appendChild(this.choices);
+
+    this.typewriter = new Typewriter(options.clock);
+    this.input = new InputRouter({
+      root: options.root,
+      onAdvance: () => this.advance(),
+    });
+  }
+
+  say(
+    line: DialogueLine,
+    options: { token: CancellationToken; instant?: boolean },
+  ): Promise<SayOutcome> {
+    this.finishSay('abort');
+    this.dialogue.hidden = false;
+    this.text.textContent = '';
+    this.indicator.hidden = true;
+    if (line.speakerName) {
+      this.nameplate.textContent = line.speakerName;
+      this.nameplate.style.color = line.speakerColor ?? '';
+      this.nameplate.hidden = false;
+    } else {
+      this.nameplate.textContent = '';
+      this.nameplate.hidden = true;
+    }
+
+    const preferences = this.options.getPreferences?.() ?? DEFAULT_PREFERENCES;
+    return new Promise<SayOutcome>((resolve) => {
+      const active: ActiveSay = {
+        token: options.token,
+        resolve,
+        offAbort: () => {},
+        typingDone: false,
+        settled: false,
+        autoTimer: null,
+        skipTimer: null,
+      };
+      this.activeSay = active;
+      active.offAbort = options.token.onAbort(() => this.finishSay('abort'));
+
+      this.typewriter.play(line.text, preferences.textSpeed, options.instant ?? false, {
+        onUpdate: (text, complete) => {
+          this.text.textContent = text;
+          this.indicator.hidden = !complete;
+        },
+        onComplete: () => {
+          active.typingDone = true;
+          this.schedule(active);
+        },
+      });
+
+      if (this.modes.skip) {
+        this.typewriter.completeNow();
+      }
+    });
+  }
+
+  choose(
+    prompt: string | undefined,
+    options: readonly ChoiceView[],
+    settings: { token: CancellationToken },
+  ): Promise<string> {
+    this.finishChoice('');
+    clear(this.choices);
+    if (prompt) {
+      this.prompt.textContent = prompt;
+      this.prompt.hidden = false;
+    } else {
+      this.prompt.textContent = '';
+      this.prompt.hidden = true;
+    }
+    this.choices.hidden = false;
+
+    return new Promise<string>((resolve) => {
+      const keydown = (event: KeyboardEvent): void => {
+        if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+        event.preventDefault();
+        const buttons = [...this.choices.querySelectorAll<HTMLButtonElement>('button')];
+        if (buttons.length === 0) return;
+        const current = buttons.indexOf(document.activeElement as HTMLButtonElement);
+        const delta = event.key === 'ArrowDown' ? 1 : -1;
+        const next = (current + delta + buttons.length) % buttons.length;
+        buttons[next]?.focus();
+      };
+
+      const active: ActiveChoice = {
+        resolve,
+        offAbort: () => {},
+        settled: false,
+        keydown,
+      };
+      this.activeChoice = active;
+      active.offAbort = settings.token.onAbort(() => this.finishChoice(''));
+
+      for (const option of options) {
+        const button = el('button', {
+          className: 'lp-choice',
+          text: option.text,
+          attrs: { type: 'button' },
+          dataset: { lpUi: 'true' },
+        });
+        button.addEventListener('click', () => this.finishChoice(option.id));
+        this.choices.appendChild(button);
+      }
+      this.choices.addEventListener('keydown', keydown);
+      this.choices.querySelector<HTMLButtonElement>('button')?.focus();
+    });
+  }
+
+  wait(ms: number, token: CancellationToken): Promise<void> {
+    return new Promise<void>((resolve) => {
+      if (ms <= 0 || token.aborted) {
+        resolve();
+        return;
+      }
+      let settled = false;
+      let timer = 0;
+      const finish = (): void => {
+        if (settled) return;
+        settled = true;
+        this.options.clock.clearTimeout(timer);
+        off();
+        resolve();
+      };
+      const off = token.onAbort(finish);
+      timer = this.options.clock.setTimeout(finish, ms);
+    });
+  }
+
+  setModes(modes: { auto: boolean; skip: boolean }): void {
+    this.modes = { ...modes };
+    const active = this.activeSay;
+    if (!active) return;
+    if (modes.skip) {
+      this.typewriter.completeNow();
+    }
+    if (active.typingDone) this.schedule(active);
+    else if (!modes.auto && !modes.skip) this.clearTimers(active);
+  }
+
+  setInputEnabled(enabled: boolean): void {
+    this.input.setEnabled(enabled);
+  }
+
+  cancel(): void {
+    this.typewriter.cancel();
+    this.finishSay('abort');
+    this.finishChoice('');
+    this.indicator.hidden = true;
+  }
+
+  dispose(): void {
+    this.cancel();
+    this.input.dispose();
+    this.dialogue.remove();
+    this.prompt.remove();
+    this.choices.remove();
+  }
+
+  private advance(): void {
+    if (this.activeChoice) return;
+    const active = this.activeSay;
+    if (!active || active.settled) return;
+    if (!active.typingDone) {
+      this.typewriter.completeNow();
+      return;
+    }
+    this.finishSay('advance');
+  }
+
+  private schedule(active: ActiveSay): void {
+    if (active.settled || !active.typingDone) return;
+    this.clearTimers(active);
+    if (this.modes.skip) {
+      active.skipTimer = this.options.clock.setTimeout(() => {
+        this.finishSay('skip');
+      }, 40);
+      return;
+    }
+    if (this.modes.auto) {
+      const preferences = this.options.getPreferences?.() ?? DEFAULT_PREFERENCES;
+      active.autoTimer = this.options.clock.setTimeout(() => {
+        this.finishSay('auto');
+      }, preferences.autoDelayMs);
+    }
+  }
+
+  private finishSay(outcome: SayOutcome): void {
+    const active = this.activeSay;
+    if (!active || active.settled) return;
+    active.settled = true;
+    this.clearTimers(active);
+    active.offAbort();
+    this.activeSay = null;
+    this.indicator.hidden = true;
+    if (outcome === 'abort') this.typewriter.cancel();
+    active.resolve(outcome);
+  }
+
+  private finishChoice(id: string): void {
+    const active = this.activeChoice;
+    if (!active || active.settled) return;
+    active.settled = true;
+    active.offAbort();
+    this.choices.removeEventListener('keydown', active.keydown);
+    this.activeChoice = null;
+    clear(this.choices);
+    this.choices.hidden = true;
+    this.prompt.hidden = true;
+    active.resolve(id);
+  }
+
+  private clearTimers(active: ActiveSay): void {
+    if (active.autoTimer !== null) {
+      this.options.clock.clearTimeout(active.autoTimer);
+      active.autoTimer = null;
+    }
+    if (active.skipTimer !== null) {
+      this.options.clock.clearTimeout(active.skipTimer);
+      active.skipTimer = null;
+    }
+  }
+}

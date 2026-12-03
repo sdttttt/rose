@@ -1,0 +1,36 @@
+{
+  "name": "rose",
+  "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sdttttt/rose.git"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "type": "module",
+  "scripts": {
+    "dev": "bun run --filter @rose/demo dev",
+    "build": "bun run --filter @rose/demo build",
+    "preview": "bun run --filter @rose/demo preview",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "typecheck:core": "tsc -p tsconfig.core.json --noEmit",
+    "lint": "oxlint .",
+    "format": "oxfmt .",
+    "format:check": "oxfmt --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "check": "bun run typecheck && bun run typecheck:core && bun run lint && bun run format:check && bun run test",
+    "generate:audio": "bun scripts/generate-audio.ts"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "^6.2.8",
+    "happy-dom": "^21.0.4",
+    "oxfmt": "^0.81.0",
+    "oxlint": "^1.96.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}
