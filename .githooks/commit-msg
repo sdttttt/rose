@@ -1,0 +1,4 @@
+#!/bin/sh
+# Reject commit messages that do not follow Conventional Commits.
+# See CONTRIBUTING.md; bypassing with --no-verify is discouraged.
+exec bunx --bun commitlint --edit "$1"

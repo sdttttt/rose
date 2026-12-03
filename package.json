@@ -23,9 +23,13 @@
     "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "check": "bun run typecheck && bun run typecheck:core && bun run lint && bun run format:check && bun run test",
-    "generate:audio": "bun scripts/generate-audio.ts"
+    "generate:audio": "bun scripts/generate-audio.ts",
+    "hooks:install": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true",
+    "prepare": "bun run hooks:install"
   },
   "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
     "@vitest/coverage-v8": "5.1.2",
     "fake-indexeddb": "^6.2.8",
     "happy-dom": "^21.0.4",

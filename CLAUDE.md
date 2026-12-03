@@ -19,6 +19,7 @@ bun run test             # vitest run
 bun run test:coverage    # vitest run --coverage（阈值：语句 90 / 分支 80 / 函数 88 / 行 93）
 bun run test:watch       # vitest watch
 bun run generate:audio   # 重新生成 demo 的占位 WAV 音频
+bun run hooks:install    # 设置 core.hooksPath 到 .githooks（bun install 会自动执行）
 ```
 
 运行单个测试文件或测试名：
@@ -110,6 +111,15 @@ CompiledStory（扁平指令、label -> pc、已解析目标、指纹）
 ## 新增包与 import
 
 Bun 使用隔离式 workspace 链接：一个包只能 import 自己 `package.json` 的 `dependencies` 中声明为 `workspace:*` 的内部包。新增内部依赖后必须运行 `bun install`。`apps/demo` 直接依赖 `presentation-dom`，就是为了能够 import 它的 CSS。
+
+## 提交规范
+
+- 所有提交必须遵循 Conventional Commits，完整说明见 `CONTRIBUTING.md`。
+- 格式：`<type>(<scope>): <subject>`。`type` 限定为 `feat` / `fix` / `docs` / `test` / `refactor` / `perf` / `build` / `ci` / `chore` / `style` / `revert`。
+- `scope` 可选，但必须是 `plugin-sdk`、`runtime`、`presentation-dom`、`bootstrap-web`、各 `*-web`、`demo`、`docs`、`deps`、`repo` 之一。
+- 提交信息用于 changelog：`!` 或 `BREAKING CHANGE:` 标记破坏性变更。
+- `bun install` 会通过 `prepare` 安装 `.githooks/commit-msg`；提交时由 commitlint 校验，禁止使用 `--no-verify` 绕过。
+- 代码质量仍以 `bun run check` 为门槛；提交信息校验与代码校验相互独立。
 
 ## 测试
 
