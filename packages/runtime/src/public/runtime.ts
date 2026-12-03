@@ -157,6 +157,8 @@ export class Runtime implements RuntimeFacade {
 
   async destroy(): Promise<void> {
     if (this.destroyed) return;
+    await this.ready.catch(() => {});
+    if (this.destroyed) return;
     await this.stopInternal();
     this.pluginHost.hooks.emit('runtime:destroy');
     await this.pluginHost.teardown();

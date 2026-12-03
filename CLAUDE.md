@@ -16,6 +16,7 @@ bun run lint             # oxlint
 bun run format           # oxfmt（会写入）
 bun run format:check     # oxfmt --check
 bun run test             # vitest run
+bun run test:coverage    # vitest run --coverage（阈值：语句 90 / 分支 80 / 函数 88 / 行 93）
 bun run test:watch       # vitest watch
 bun run generate:audio   # 重新生成 demo 的占位 WAV 音频
 ```
@@ -114,7 +115,8 @@ Bun 使用隔离式 workspace 链接：一个包只能 import 自己 `package.js
 
 - `vitest.config.ts` 定义两个 project：`unit`（Node 环境）与 `dom`（happy-dom 环境）。
 - Runtime 的测试 fakes 与 `createTestHarness()` 位于 `packages/runtime/src/testing/index.ts`。
-- 编译器测试在 `packages/runtime/test`；DOM helper 测试在 `packages/presentation-dom/test`。
+- 测试按包放置：`packages/<pkg>/test/*.test.ts`；跨包集成测试在 `packages/bootstrap-web/test`。
+- `bun run test:coverage` 使用 v8 覆盖率并强制阈值；`coverage/` 已被 git 忽略。
 - `bun run check` 是交付前门槛，包含格式检查；如果改了格式，先运行 `bun run format`。
 
 ## 当前范围与已知缺口

@@ -20,11 +20,13 @@
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
     "test:watch": "vitest",
     "check": "bun run typecheck && bun run typecheck:core && bun run lint && bun run format:check && bun run test",
     "generate:audio": "bun scripts/generate-audio.ts"
   },
   "devDependencies": {
+    "@vitest/coverage-v8": "5.1.2",
     "fake-indexeddb": "^6.2.8",
     "happy-dom": "^21.0.4",
     "oxfmt": "^0.81.0",

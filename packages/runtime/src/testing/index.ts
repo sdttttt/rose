@@ -2,6 +2,7 @@ import {
   nullLogger,
   type AssetSource,
   type AudioBackend,
+  type AudioBus,
   type AudioSnapshot,
   type CancellationToken,
   type CharacterOptions,
@@ -10,6 +11,7 @@ import {
   type DialogueLine,
   type EnvPort,
   type FadeOptions,
+  type Logger,
   type PresenterPort,
   type SayOutcome,
   type StagePort,
@@ -73,6 +75,10 @@ export class MemoryStorage implements StorageAdapter {
 
   async read(key: string): Promise<string | null> {
     return this.values.get(key) ?? null;
+  }
+
+  has(key: string): boolean {
+    return this.values.has(key);
   }
 
   async write(key: string, value: string): Promise<void> {
@@ -144,13 +150,18 @@ export class FakeEnv implements EnvPort {
 
 export class FakePresenter implements PresenterPort {
   readonly says: DialogueLine[] = [];
+  readonly sayInstants: boolean[] = [];
   readonly choices: Array<{ prompt?: string; options: ChoiceView[] }> = [];
   readonly choiceAnswers: string[] = [];
   modes = { auto: false, skip: false };
   cancelled = false;
 
-  say(line: DialogueLine): Promise<SayOutcome> {
+  say(
+    line: DialogueLine,
+    options?: { token: CancellationToken; instant?: boolean },
+  ): Promise<SayOutcome> {
     this.says.push(line);
+    this.sayInstants.push(options?.instant ?? false);
     return Promise.resolve('advance');
   }
 
@@ -178,6 +189,7 @@ export class FakePresenter implements PresenterPort {
 export class FakeStage implements StagePort {
   snapshot: StageSnapshot = { background: null, characters: {} };
   fadedTo: 'cover' | 'clear' | null = null;
+  disposed = false;
 
   async apply(snapshot: StageSnapshot): Promise<void> {
     this.snapshot = {
@@ -221,15 +233,22 @@ export class FakeStage implements StagePort {
     return JSON.parse(JSON.stringify(this.snapshot)) as StageSnapshot;
   }
 
-  dispose(): void {}
+  dispose(): void {
+    this.disposed = true;
+  }
 }
 
 export class FakeAudio implements AudioBackend {
   bgm: AudioSnapshot['bgm'] = null;
   playCalls: string[] = [];
   stopped = false;
+  unlocked = false;
+  muted = false;
+  readonly volumes: Record<AudioBus, number> = { master: 1, bgm: 1, se: 1, voice: 1 };
 
-  async unlock(): Promise<void> {}
+  async unlock(): Promise<void> {
+    this.unlocked = true;
+  }
 
   async playBgm(assetId: string): Promise<void> {
     this.playCalls.push(assetId);
@@ -252,9 +271,13 @@ export class FakeAudio implements AudioBackend {
 
   stopVoice(): void {}
 
-  setBusVolume(): void {}
+  setBusVolume(bus: AudioBus, value: number): void {
+    this.volumes[bus] = value;
+  }
 
-  setMuted(): void {}
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+  }
 
   capture(): AudioSnapshot {
     return { bgm: this.bgm ? { ...this.bgm } : null };
@@ -274,6 +297,8 @@ export interface TestHarnessOptions {
   presenter?: PresenterPort;
   plugins?: CreateRuntimeOptions['plugins'];
   disableBuiltins?: string[];
+  storage?: StorageAdapter;
+  logger?: Logger;
 }
 
 export interface TestHarness {
@@ -281,7 +306,7 @@ export interface TestHarness {
   presenter: PresenterPort;
   stage: FakeStage;
   audio: FakeAudio;
-  storage: MemoryStorage;
+  storage: StorageAdapter;
   clock: FakeClock;
   env: FakeEnv;
 }
@@ -291,7 +316,7 @@ export function createTestHarness(options: TestHarnessOptions): TestHarness {
   const env = new FakeEnv();
   const stage = new FakeStage();
   const audio = new FakeAudio();
-  const storage = new MemoryStorage();
+  const storage = options.storage ?? new MemoryStorage();
   const presenter = options.presenter ?? new FakePresenter();
   const runtime = createRuntime({
     story: options.story,
@@ -306,7 +331,7 @@ export function createTestHarness(options: TestHarnessOptions): TestHarness {
     },
     ...(options.plugins === undefined ? {} : { plugins: options.plugins }),
     ...(options.disableBuiltins === undefined ? {} : { disableBuiltins: options.disableBuiltins }),
-    logger: nullLogger,
+    logger: options.logger ?? nullLogger,
   });
   return { runtime, presenter, stage, audio, storage, clock, env };
 }
