@@ -1,7 +1,14 @@
 [
   { "op": "audio.bgm", "asset": "bgm-fox", "loop": true, "fadeMs": 1000 },
-  { "op": "bg", "asset": "fox-field", "transition": { "type": "none" } },
+  { "op": "bg", "asset": "fox-field", "transition": { "type": "fade", "durationMs": 900 } },
   { "op": "fade", "to": "clear", "durationMs": 700 },
+  {
+    "op": "show",
+    "slot": "prince",
+    "asset": "prince",
+    "at": "right",
+    "transition": { "type": "fade", "durationMs": 650 }
+  },
   {
     "op": "show",
     "slot": "fox",
@@ -9,10 +16,34 @@
     "at": "left",
     "transition": { "type": "fade", "durationMs": 650 }
   },
-  { "op": "say", "speaker": "narrator", "text": "第三颗星球，是一片金色的麦田。" },
+  { "op": "say", "speaker": "narrator", "text": "玫瑰园旁边是一片苹果树，树下出现了一只狐狸。" },
   { "op": "say", "speaker": "fox", "text": "早上好。" },
-  { "op": "say", "speaker": "pilot", "text": "早上好。你是谁？" },
-  { "op": "say", "speaker": "fox", "text": "我是狐狸。你愿意驯服我吗？" },
+  { "op": "say", "speaker": "prince", "text": "早上好。你是谁？你在这里做什么？" },
+  { "op": "say", "speaker": "fox", "text": "我是狐狸。我在生活。" },
+  { "op": "say", "speaker": "prince", "text": "来和我一起玩吧。我现在很难过……" },
+  { "op": "say", "speaker": "fox", "text": "我不能和你一起玩。我还没有被你驯服。" },
+  { "op": "say", "speaker": "prince", "text": "驯服？那是什么意思？" },
+  {
+    "op": "say",
+    "speaker": "fox",
+    "text": "你们这里的人，早就没有这个概念了。驯服的意思，是建立联系。"
+  },
+  {
+    "op": "say",
+    "speaker": "fox",
+    "text": "对我来说，你不过是一个小男孩，和其他成千上万个小男孩没有什么不同。我不需要你，你也不需要我。"
+  },
+  {
+    "op": "say",
+    "speaker": "fox",
+    "text": "对你来说，我不过是一只狐狸，和其他成千上万只狐狸一样。可是，如果你驯服了我，我们就会彼此需要。"
+  },
+  {
+    "op": "say",
+    "speaker": "fox",
+    "text": "对我来说，你就是世界上独一无二的。对你来说，我也是世界上独一无二的。"
+  },
+  { "op": "say", "speaker": "prince", "text": "我好像有点明白了。有一朵花，我相信……她驯服了我。" },
   { "op": "audio.se", "asset": "se-choice", "volume": 0.7 },
   {
     "op": "choice",
@@ -24,16 +55,80 @@
         "body": [
           { "op": "set", "variable": "tamed", "value": { "kind": "lit", "value": true } },
           { "op": "say", "speaker": "pilot", "text": "我愿意。" },
-          { "op": "say", "speaker": "fox", "text": "那么，请每天在同一时间来。" },
           {
             "op": "say",
             "speaker": "fox",
-            "text": "如果你下午四点钟来，我从三点钟就会开始感到幸福。"
+            "text": "太好了。我的生活很单调：我捕鸡，人捕我。鸡都一样，人也都一样，我有点厌倦了。"
+          },
+          {
+            "op": "say",
+            "speaker": "fox",
+            "text": "可如果你驯服了我，阳光都会变得不一样。金黄的麦田会让我想起你，连风吹过麦穗的声音，我都会爱上。"
+          },
+          { "op": "say", "speaker": "prince", "text": "那我该怎么做呢？" },
+          {
+            "op": "say",
+            "speaker": "fox",
+            "text": "要有耐心。你先离我远一点，坐在草地上，像那样。我用眼角偷偷看你，你什么也不要说。"
+          },
+          {
+            "op": "say",
+            "speaker": "fox",
+            "text": "语言是误会的根源。然后，你一天一天，坐得离我近一点。"
           },
           {
             "op": "say",
             "speaker": "narrator",
-            "text": "从那天起，麦田的颜色对小王子有了意义。"
+            "text": "第二天，小王子又来了。第三天也来了。就这样，一天又一天，狐狸熟悉了他的脚步声。"
+          },
+          {
+            "op": "say",
+            "speaker": "narrator",
+            "text": "分别在即。王子回了一趟那座玫瑰园，回来时，眼里有说不出的温柔。"
+          },
+          {
+            "op": "say",
+            "speaker": "prince",
+            "text": "你们一点也不像我的玫瑰，你们还什么都不是。没有人驯服过你们，你们也没有驯服过任何人。"
+          },
+          {
+            "op": "say",
+            "speaker": "prince",
+            "text": "我的玫瑰，我给她浇水，替她罩上玻璃罩，为她挡风，听她抱怨，也听她吹嘘。因为她是我的玫瑰。"
+          },
+          { "op": "say", "speaker": "narrator", "text": "五百朵玫瑰，一朵也没有反驳他。" },
+          {
+            "op": "say",
+            "speaker": "fox",
+            "text": "再见了。……我要哭了。这要怪你自己。我从来没想让你难过，是你让我驯服你的……"
+          },
+          { "op": "say", "speaker": "prince", "text": "我知道。可是你什么好处都没有得到啊！" },
+          {
+            "op": "say",
+            "speaker": "fox",
+            "text": "我得到了。是麦田的颜色。还有——我送你一份秘密，作为礼物。"
+          },
+          { "op": "wait", "ms": 500 },
+          {
+            "op": "say",
+            "speaker": "fox",
+            "text": "只有用心去看，才能看得真切。本质的东西，眼睛是看不见的。"
+          },
+          {
+            "op": "say",
+            "speaker": "fox",
+            "text": "正是你为你的玫瑰花费的时光，才让你的玫瑰变得如此重要。"
+          },
+          {
+            "op": "say",
+            "speaker": "fox",
+            "text": "人们忘记了这条真理，可你不能忘记。你要永远为你驯服的东西负责。你要为你的玫瑰负责。"
+          },
+          { "op": "say", "speaker": "prince", "text": "我要为我的玫瑰负责……我记住了。" },
+          {
+            "op": "say",
+            "speaker": "prince",
+            "text": "再见了。……原来她是那么重要。而我，那时什么都不懂！"
           }
         ]
       },
@@ -42,41 +137,46 @@
         "text": "不，我不能留下来。",
         "body": [
           { "op": "say", "speaker": "pilot", "text": "不，我不能留下来。" },
-          { "op": "say", "speaker": "fox", "text": "我明白了。" },
-          { "op": "say", "speaker": "fox", "text": "不过，我还是会记得麦田的颜色。" }
+          { "op": "say", "speaker": "fox", "text": "我明白了。……唔，那我有点明白你的忧伤了。" },
+          {
+            "op": "say",
+            "speaker": "fox",
+            "text": "可惜。本来，金黄的麦田会让我想起你。不过没关系——我会记得麦田的颜色，是我自己想象的。"
+          },
+          {
+            "op": "say",
+            "speaker": "narrator",
+            "text": "狐狸转过身，慢慢走进苹果树后头。王子站了很久，说不出话来。"
+          },
+          {
+            "op": "say",
+            "speaker": "prince",
+            "text": "有些相遇，错过了，就是错过了。可我总觉得……我错过了什么重要的东西。"
+          }
         ]
       }
     ]
   },
-  { "op": "say", "speaker": "prince", "text": "我必须回去了。" },
   {
     "op": "if",
     "cond": { "kind": "var", "name": "tamed" },
     "then": [
       {
         "op": "say",
-        "speaker": "fox",
-        "text": "我会记得你。风穿过麦田的时候，我会听见你的脚步。"
-      },
-      {
-        "op": "say",
         "speaker": "narrator",
-        "text": "小王子笑了。星星对他来说，从此变得不一样。"
+        "text": "狐狸回到麦田边。从此以后，风吹过麦穗的时候，它会停下来，听一听，然后轻轻摇一摇尾巴。"
       }
     ],
     "else": [
-      { "op": "say", "speaker": "fox", "text": "走吧。有些告别，不需要说再见。" },
       {
         "op": "say",
         "speaker": "narrator",
-        "text": "小王子转身离开。麦田仍旧金黄，只是少了一个人。"
+        "text": "麦田仍旧金黄，风仍旧吹过麦穗。只是狐狸不再回头看那片苹果树了。"
       }
     ]
   },
-  {
-    "op": "say",
-    "speaker": "narrator",
-    "text": "如果你看见一个金发的小男孩，请写信告诉我：他回来了。"
-  },
-  { "op": "end" }
+  { "op": "hide", "slot": "fox", "transition": { "type": "fade", "durationMs": 500 } },
+  { "op": "hide", "slot": "prince", "transition": { "type": "fade", "durationMs": 500 } },
+  { "op": "fade", "to": "cover", "durationMs": 700 },
+  { "op": "jump", "to": "well" }
 ]

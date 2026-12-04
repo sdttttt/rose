@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0c0a26"/>
+      <stop offset="0.6" stop-color="#2c2150"/>
+      <stop offset="1" stop-color="#4e3a72"/>
+    </linearGradient>
+    <linearGradient id="planet" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8a6ab0"/>
+      <stop offset="0.5" stop-color="#5e4482"/>
+      <stop offset="1" stop-color="#2e1e4a"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#c9b0f0" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#c9b0f0" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="1920" height="1080" fill="url(#sky)"/>
+  <g fill="#fff">
+    <circle cx="240" cy="140" r="1.8" opacity="0.8"/>
+    <circle cx="520" cy="90" r="1.3" opacity="0.5"/>
+    <circle cx="800" cy="200" r="2" opacity="0.7"/>
+    <circle cx="1080" cy="110" r="1.5" opacity="0.6"/>
+    <circle cx="1360" cy="180" r="1.7" opacity="0.65"/>
+    <circle cx="1640" cy="80" r="2.1" opacity="0.8"/>
+    <circle cx="380" cy="300" r="1.2" opacity="0.4"/>
+    <circle cx="1520" cy="300" r="1.3" opacity="0.45"/>
+  </g>
+
+  <circle cx="1440" cy="220" r="90" fill="url(#glow)"/>
+  <circle cx="1440" cy="220" r="8" fill="#b0e0ff"/>
+  <circle cx="340" cy="260" r="70" fill="url(#glow)"/>
+  <circle cx="340" cy="260" r="6" fill="#ffd9a0"/>
+
+  <ellipse cx="960" cy="1180" rx="1500" ry="540" fill="url(#planet)"/>
+  <ellipse cx="480" cy="1060" rx="160" ry="36" fill="#443061" opacity="0.8"/>
+  <ellipse cx="1330" cy="1100" rx="200" ry="42" fill="#443061" opacity="0.7"/>
+
+  <g opacity="0.85">
+    <path d="M860 1000 L880 880 L920 880 L940 1000 Z" fill="#2a1c46"/>
+    <path d="M868 880 C 868 862, 932 862, 932 880 Z" fill="#ffd166"/>
+    <path d="M872 864 L884 880 M900 858 L900 880 M928 864 L916 880" stroke="#ffd166" stroke-width="7" stroke-linecap="round"/>
+    <path d="M830 1000 L970 1000 L970 1024 L830 1024 Z" fill="#241638"/>
+  </g>
+</svg>

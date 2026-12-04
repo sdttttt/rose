@@ -1,0 +1,63 @@
+[
+  { "op": "bg", "asset": "b612", "transition": { "type": "none" } },
+  { "op": "fade", "to": "clear", "durationMs": 700 },
+  {
+    "op": "show",
+    "slot": "prince",
+    "asset": "prince",
+    "at": "left",
+    "transition": { "type": "fade", "durationMs": 650 }
+  },
+  {
+    "op": "show",
+    "slot": "rose",
+    "asset": "rose",
+    "at": "center",
+    "transition": { "type": "fade", "durationMs": 650 }
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "那天早晨，他最后一次疏通火山，拔掉最后几株猴面包树苗，给玫瑰浇了最后一次水。"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "就在他准备合上玻璃罩的时候，他忽然发现，自己很想哭。"
+  },
+  { "op": "say", "speaker": "prince", "text": "再见了。" },
+  {
+    "op": "say",
+    "speaker": "rose",
+    "text": "我以前太傻了。请你原谅我。愿你幸福……把玻璃罩收起来吧，我用不着它了。"
+  },
+  { "op": "say", "speaker": "prince", "text": "可是会有风……" },
+  { "op": "say", "speaker": "rose", "text": "我夜里的凉气，没有你想的那么厉害。我也有四根刺呢……" },
+  { "op": "say", "speaker": "rose", "text": "别这么愁眉苦脸的。既然决定要走，那就走吧。" },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "她不肯让小王子看见她哭。她是一朵那么、那么骄傲的花。"
+  },
+  { "op": "call", "to": "interlude" },
+  { "op": "say", "speaker": "narrator", "text": "他趁候鸟迁徙的机会离开了。" },
+  { "op": "hide", "slot": "rose", "transition": { "type": "fade", "durationMs": 500 } },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "我那时什么都不懂！我本该看她做了什么，而不是只听她说了什么。她为我散发芬芳，为我绽放光彩……我本该猜出她那些可怜的小计谋后面藏着的温柔。"
+  },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "花是那么矛盾！可我那时太年轻，还不知道该怎样去爱她。"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "就这样，他开始了漫长的旅途。一颗星球，又一颗星球。"
+  },
+  { "op": "hide", "slot": "prince", "transition": { "type": "fade", "durationMs": 500 } },
+  { "op": "fade", "to": "cover", "durationMs": 700 },
+  { "op": "jump", "to": "king" }
+]

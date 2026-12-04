@@ -3,17 +3,55 @@
   { "op": "bg", "asset": "desert-night", "transition": { "type": "fade", "durationMs": 900 } },
   { "op": "fade", "to": "clear", "durationMs": 700 },
   {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "六岁那年，我在一本讲原始森林的书里，看见一幅惊心动魄的图画：一条蟒蛇，正把一头巨兽整个吞进肚子。"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "我画了自己的第一幅画——一头大象待在蟒蛇肚子里。我拿给大人看，问他们怕不怕。"
+  },
+  { "op": "say", "speaker": "narrator", "text": "他们回答：一顶帽子，有什么好怕的？" },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "我只好又画了一张：蟒蛇肚子里的大象。可大人们劝我，别再画画了，把心思放在地理、历史、算术和语法上。"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "就这样，六岁的我放弃了画家生涯。我学着长大，学会了开飞机。"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "许多年后，因为发动机出了故障，我被迫降在撒哈拉大沙漠里。身边只有一个帮不上忙的同伴，和够喝八天的水。"
+  },
+  { "op": "wait", "ms": 500 },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "第一夜，我睡在远离人烟千里之外的沙地上，比任何一个漂流在海上的水手都要孤独。"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "太阳升起的时候，一个奇怪又轻微的小声音，把我唤醒。"
+  },
+  { "op": "audio.se", "asset": "se-choice", "volume": 0.7 },
+  { "op": "say", "speaker": "prince", "text": "请你……给我画一只羊，好吗？" },
+  {
     "op": "show",
     "slot": "prince",
     "asset": "prince",
     "at": "right",
     "transition": { "type": "fade", "durationMs": 650 }
   },
-  { "op": "say", "speaker": "narrator", "text": "沙漠的夜里，星星像撒在沙上的盐。" },
-  { "op": "say", "speaker": "pilot", "text": "喂——有人吗？" },
-  { "op": "say", "speaker": "prince", "text": "请你……给我画一只羊，好吗？" },
-  { "op": "say", "speaker": "pilot", "text": "你怎么会一个人在这里？" },
-  { "op": "audio.se", "asset": "se-choice", "volume": 0.7 },
+  { "op": "say", "speaker": "pilot", "text": "什……什么？" },
+  { "op": "say", "speaker": "prince", "text": "给我画一只羊……" },
+  { "op": "say", "speaker": "pilot", "text": "可我只会画开着肚皮和闭着肚皮的蟒蛇啊。" },
+  { "op": "say", "speaker": "prince", "text": "不，不，我要一只羊。给我画一只羊吧。" },
   {
     "op": "choice",
     "prompt": "你要怎么回答？",
@@ -23,7 +61,7 @@
         "text": "先问清楚他是谁",
         "body": [
           { "op": "set", "variable": "metPrince", "value": { "kind": "lit", "value": true } },
-          { "op": "say", "speaker": "pilot", "text": "你是谁？为什么会在这片没有人的沙漠里？" },
+          { "op": "say", "speaker": "pilot", "text": "你是谁？你怎么会在这片没有人的沙漠里？" },
           {
             "op": "say",
             "speaker": "prince",
@@ -41,14 +79,27 @@
         "text": "先给他画一只羊",
         "body": [
           { "op": "set", "variable": "drewSheep", "value": { "kind": "lit", "value": true } },
-          { "op": "say", "speaker": "pilot", "text": "好，我给你画。" },
-          { "op": "say", "speaker": "narrator", "text": "我在纸上画了一只箱子。" },
+          {
+            "op": "say",
+            "speaker": "pilot",
+            "text": "好，我给你画。这儿有一个箱子，你的羊就在里面。"
+          },
+          {
+            "op": "say",
+            "speaker": "narrator",
+            "text": "我随手画了一个方方的箱子，因为实在不知道怎么画羊。"
+          },
           {
             "op": "say",
             "speaker": "prince",
             "text": "不，我要的不是箱子——我要的是箱子里的那只羊。"
           },
-          { "op": "say", "speaker": "pilot", "text": "……你真是个奇怪的孩子。" }
+          { "op": "say", "speaker": "pilot", "text": "你看，羊就睡在箱子深处呢。" },
+          {
+            "op": "say",
+            "speaker": "prince",
+            "text": "正是我想要的！这只羊睡得真沉……你知道的，这正是我要的那只。"
+          }
         ]
       }
     ]
@@ -60,18 +111,28 @@
       {
         "op": "say",
         "speaker": "prince",
-        "text": "你问了我的名字。作为交换，我带你去看看我的玫瑰。"
+        "text": "你问了我的名字。作为交换，等我讲完羊的事，我带你去看看我的星球。"
       }
     ],
     "else": [
       {
         "op": "say",
         "speaker": "prince",
-        "text": "你一句话也没有问，却愿意为我画画。我带你去看看我的玫瑰。"
+        "text": "你一句话也没有问，却愿意为我画画。等讲完羊的事，我带你去看看我的星球。"
       }
     ]
   },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "对了，你得给它画一个嘴罩，不然路上它会把我的花吃掉的。我的星球上，住着一朵花……"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "就这样，我知道了另一件重要的事：他的家，在一颗比他本人大不了多少的星星上。"
+  },
   { "op": "hide", "slot": "prince", "transition": { "type": "fade", "durationMs": 500 } },
   { "op": "fade", "to": "cover", "durationMs": 700 },
-  { "op": "jump", "to": "rose" }
+  { "op": "jump", "to": "b612" }
 ]

@@ -1,0 +1,42 @@
+[
+  { "op": "bg", "asset": "tippler-planet", "transition": { "type": "fade", "durationMs": 900 } },
+  { "op": "fade", "to": "clear", "durationMs": 700 },
+  {
+    "op": "show",
+    "slot": "tippler",
+    "asset": "tippler",
+    "at": "center",
+    "transition": { "type": "fade", "durationMs": 650 }
+  },
+  {
+    "op": "show",
+    "slot": "prince",
+    "asset": "prince",
+    "at": "right",
+    "transition": { "type": "fade", "durationMs": 650 }
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "下一颗星球非常非常小，住着一个酒鬼。这次访问的时间很短，却让王子陷入了深深的忧郁。"
+  },
+  { "op": "say", "speaker": "prince", "text": "你在做什么呀？" },
+  { "op": "say", "speaker": "tippler", "text": "我在喝酒。" },
+  { "op": "say", "speaker": "prince", "text": "你为什么喝酒？" },
+  { "op": "say", "speaker": "tippler", "text": "为了忘记。" },
+  { "op": "say", "speaker": "prince", "text": "忘记什么？" },
+  { "op": "say", "speaker": "tippler", "text": "忘记羞愧。" },
+  { "op": "say", "speaker": "prince", "text": "羞愧什么？" },
+  { "op": "say", "speaker": "tippler", "text": "……羞愧我喝酒。" },
+  { "op": "wait", "ms": 600 },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "这个循环像星球一样封闭，没有出口。王子说不出话，悄悄离开了。"
+  },
+  { "op": "say", "speaker": "prince", "text": "大人们真的、真的，非常奇怪。" },
+  { "op": "hide", "slot": "tippler", "transition": { "type": "fade", "durationMs": 500 } },
+  { "op": "hide", "slot": "prince", "transition": { "type": "fade", "durationMs": 500 } },
+  { "op": "fade", "to": "cover", "durationMs": 700 },
+  { "op": "jump", "to": "businessman" }
+]

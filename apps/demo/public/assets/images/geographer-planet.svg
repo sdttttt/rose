@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#102424"/>
+      <stop offset="0.6" stop-color="#2c4c48"/>
+      <stop offset="1" stop-color="#4a6e62"/>
+    </linearGradient>
+    <linearGradient id="planet" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7aa878"/>
+      <stop offset="0.5" stop-color="#4e7858"/>
+      <stop offset="1" stop-color="#24402e"/>
+    </linearGradient>
+    <linearGradient id="mountain" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3a5e48"/>
+      <stop offset="1" stop-color="#1e342a"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1920" height="1080" fill="url(#sky)"/>
+  <g fill="#e2f2e6">
+    <circle cx="320" cy="140" r="1.8" opacity="0.75"/>
+    <circle cx="640" cy="100" r="1.4" opacity="0.5"/>
+    <circle cx="960" cy="180" r="1.9" opacity="0.6"/>
+    <circle cx="1280" cy="90" r="1.5" opacity="0.55"/>
+    <circle cx="1600" cy="180" r="2" opacity="0.7"/>
+  </g>
+
+  <ellipse cx="960" cy="1180" rx="1500" ry="560" fill="url(#planet)"/>
+
+  <path d="M200 1080 L420 820 L640 1080 Z" fill="url(#mountain)" opacity="0.9"/>
+  <path d="M560 1080 L760 880 L960 1080 Z" fill="url(#mountain)" opacity="0.7"/>
+  <path d="M1180 1080 L1400 840 L1620 1080 Z" fill="url(#mountain)" opacity="0.85"/>
+  <path d="M408 826 L420 810 L432 826 Z" fill="#e8f2ea" opacity="0.8"/>
+  <path d="M1388 846 L1400 830 L1412 846 Z" fill="#e8f2ea" opacity="0.8"/>
+
+  <g opacity="0.85">
+    <rect x="760" y="940" width="220" height="150" rx="10" fill="#2c4636"/>
+    <rect x="776" y="956" width="188" height="118" rx="6" fill="#e8efe2"/>
+    <path d="M784 972 L864 972 M784 996 L948 996 M784 1020 L948 1020 M784 1044 L920 1044" stroke="#5e7a62" stroke-width="7"/>
+    <path d="M864 972 L956 972" stroke="#c87858" stroke-width="10"/>
+  </g>
+</svg>

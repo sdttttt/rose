@@ -1,0 +1,193 @@
+[
+  { "op": "audio.bgm", "asset": "bgm-farewell", "loop": true, "fadeMs": 1200 },
+  { "op": "bg", "asset": "farewell-sky", "transition": { "type": "fade", "durationMs": 1200 } },
+  { "op": "fade", "to": "clear", "durationMs": 800 },
+  {
+    "op": "show",
+    "slot": "prince",
+    "asset": "prince",
+    "at": "center",
+    "transition": { "type": "fade", "durationMs": 650 }
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "一转眼，我修好了发动机。而小王子来到地球，也整整一周年了。"
+  },
+  { "op": "say", "speaker": "narrator", "text": "他说，那天正好是他星球的一周年纪念日。" },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "人啊，在同一座花园里种下五千朵玫瑰，却还是找不到自己寻找的东西。"
+  },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "可他们要找的东西，其实一朵玫瑰、一点井水，就能给他们。"
+  },
+  { "op": "say", "speaker": "pilot", "text": "你要找的东西……找到了吗？" },
+  { "op": "say", "speaker": "prince", "text": "找到了。就在我们相遇的时候——在沙漠里，在井边。" },
+  { "op": "wait", "ms": 600 },
+  { "op": "say", "speaker": "narrator", "text": "他抬头看了看星空，忽然轻轻笑了。" },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "今晚就是一周年。我的星球，会正好出现在我去年降落的地方的正上方……"
+  },
+  { "op": "say", "speaker": "pilot", "text": "这么说……你要回家了。可你为什么看起来这么悲伤？" },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "我的小狐狸让我答应：要永远为我驯服的东西负责。我要为我的玫瑰负责……"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "他还在笑着等那个时刻到来，我却觉得喉咙发紧，心里一阵冰凉。"
+  },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "夜里，你会看天空。我的星球太小了，我没法指给你看在哪一颗上。不过这样更好——"
+  },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "对你来说，我的星星就是满天星星中的一颗。你会在夜里仰望天空，就像我住在其中一颗上，就像我在其中一颗上笑。"
+  },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "对你来说，就像是满天的星星都在笑。你将拥有，五亿个会笑的小铃铛！"
+  },
+  { "op": "wait", "ms": 500 },
+  {
+    "op": "if",
+    "cond": { "kind": "var", "name": "drewSheep" },
+    "then": [
+      {
+        "op": "say",
+        "speaker": "prince",
+        "text": "对了，你的任务还没完成。你要给我的羊画一个嘴罩，不然它会吃掉我的花……"
+      },
+      {
+        "op": "say",
+        "speaker": "prince",
+        "text": "还要画一根绳子，晚上把它拴住。答应我，别忘了。"
+      },
+      { "op": "say", "speaker": "narrator", "text": "我胡乱地画着，手抖得厉害。" },
+      {
+        "op": "say",
+        "speaker": "prince",
+        "text": "你知道，我认得出你画的东西。那只羊和别的都不一样……有你在，我就放心了。"
+      }
+    ],
+    "else": [
+      { "op": "say", "speaker": "prince", "text": "你还欠我一只羊呢。我一直在想……" },
+      {
+        "op": "say",
+        "speaker": "prince",
+        "text": "要是那只羊，趁我不在的时候，偷偷吃掉了我的玫瑰，那可怎么办……"
+      }
+    ]
+  },
+  { "op": "wait", "ms": 500 },
+  {
+    "op": "show",
+    "slot": "snake",
+    "asset": "snake",
+    "at": "right",
+    "transition": { "type": "fade", "durationMs": 650 }
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "一条金黄色的蛇，从石缝里游了过来。二十步开外，就是它。"
+  },
+  { "op": "say", "speaker": "prince", "text": "你来得正好。……我就在这里等你。" },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "蛇低声说了什么。它说它有办法把人送回原来的地方，还说：这是我的礼物。"
+  },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "你要回去修你的发动机了。你会得到属于你的星星——那是我的礼物。很远，但每颗星星上都有一口看不见的井……"
+  },
+  { "op": "wait", "ms": 600 },
+  { "op": "say", "speaker": "narrator", "text": "他向我走过来，可脚步像是走向更远的地方。" },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "我们那天早晨相遇的时候，你说：请你给我画一只羊。……而现在，我们不说再见。是我自己的错，我不敢让你看见我的样子。"
+  },
+  { "op": "say", "speaker": "pilot", "text": "小王子……" },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "别难过。这不是你的错。请你去修发动机吧，不要在这里等……不要等我。"
+  },
+  { "op": "wait", "ms": 700 },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "蛇的身影像水一样，无声地漫过他的脚踝。他几乎没有晃动。"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "像一棵树被轻轻砍倒那样，他慢慢地、慢慢地，倒在了沙地上。沙地很软，甚至没有一点声音。"
+  },
+  { "op": "hide", "slot": "snake", "transition": { "type": "fade", "durationMs": 500 } },
+  { "op": "hide", "slot": "prince", "transition": { "type": "fade", "durationMs": 800 } },
+  { "op": "wait", "ms": 900 },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "第二天黎明，我找到他的时候，他躺在那里，安静得像睡着了。"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "我天亮时找到他，他躺在那里，安静得像睡着了。那夜我没有看见他离开。"
+  },
+  { "op": "wait", "ms": 800 },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "朋友们，从今往后，请你们抬头看看天空，然后问一问自己：那只羊，吃了那朵花，还是没有？"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "你们会看到一切是怎么变的……没有一个大人会明白，这件事这么重要。"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "如果在某颗星星下面，你们遇见了一个爱笑的金发小男孩——请拜托你们，不要匆匆走过。"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "如果他把羊的事情忘了，请替我捎句话：我们都记得他。曾经有一个人，为了一朵花，看过四十三次日落。"
+  },
+  { "op": "wait", "ms": 600 },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "从此以后，我爱上了夜里的风声。五亿个小铃铛在星星上笑，还有一口井，辘轳吱呀，水是甜的。"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "给你们——在夜空里的某一个地方，住着我的小王子，和他的玫瑰，和他的羊。"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "如果你看见一个金发的小男孩，请写信告诉我：他回来了。"
+  },
+  { "op": "end" }
+]

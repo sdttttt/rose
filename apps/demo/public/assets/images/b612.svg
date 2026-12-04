@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#180d2e"/>
+      <stop offset="0.5" stop-color="#4a2a5e"/>
+      <stop offset="0.8" stop-color="#a05a72"/>
+      <stop offset="1" stop-color="#d88a7e"/>
+    </linearGradient>
+    <radialGradient id="star" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="planet" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#c98860"/>
+      <stop offset="0.5" stop-color="#96543c"/>
+      <stop offset="1" stop-color="#4e2a22"/>
+    </linearGradient>
+    <linearGradient id="volcano" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7a4030"/>
+      <stop offset="1" stop-color="#3e201c"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1920" height="1080" fill="url(#sky)"/>
+  <g fill="#fff">
+    <circle cx="180" cy="120" r="2" opacity="0.85"/>
+    <circle cx="420" cy="210" r="1.4" opacity="0.5"/>
+    <circle cx="660" cy="90" r="1.8" opacity="0.7"/>
+    <circle cx="940" cy="170" r="1.3" opacity="0.45"/>
+    <circle cx="1180" cy="70" r="2.2" opacity="0.8"/>
+    <circle cx="1450" cy="200" r="1.5" opacity="0.55"/>
+    <circle cx="1700" cy="110" r="2" opacity="0.75"/>
+    <circle cx="820" cy="280" r="1.2" opacity="0.4"/>
+  </g>
+  <circle cx="1490" cy="230" r="80" fill="url(#star)" opacity="0.6"/>
+  <circle cx="1490" cy="230" r="7" fill="#ffeec2"/>
+
+  <ellipse cx="960" cy="1160" rx="1500" ry="560" fill="url(#planet)"/>
+  <ellipse cx="520" cy="1020" rx="150" ry="34" fill="#5e3428" opacity="0.7"/>
+  <ellipse cx="1360" cy="1080" rx="190" ry="40" fill="#5e3428" opacity="0.6"/>
+
+  <path d="M300 1050 L380 800 L460 1050 Z" fill="url(#volcano)"/>
+  <path d="M370 806 C 380 792, 390 792, 400 806 L 396 830 L 374 830 Z" fill="#e0603a"/>
+  <path d="M372 800 C 370 770, 376 748, 385 736" fill="none" stroke="#c8b8b0" stroke-width="8" stroke-linecap="round" opacity="0.5"/>
+  <path d="M385 736 C 400 716, 430 712, 452 724" fill="none" stroke="#c8b8b0" stroke-width="6" stroke-linecap="round" opacity="0.4"/>
+
+  <path d="M1440 1080 L1510 880 L1580 1080 Z" fill="url(#volcano)"/>
+  <path d="M1500 884 C 1510 872, 1520 872, 1530 884 L 1526 904 L 1504 904 Z" fill="#e0603a"/>
+
+  <path d="M800 1040 L850 900 L900 1040 Z" fill="url(#volcano)" opacity="0.85"/>
+</svg>
