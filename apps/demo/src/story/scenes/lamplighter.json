@@ -6,20 +6,6 @@
   },
   { "op": "fade", "to": "clear", "durationMs": 700 },
   {
-    "op": "show",
-    "slot": "lamplighter",
-    "asset": "lamplighter",
-    "at": "center",
-    "transition": { "type": "fade", "durationMs": 650 }
-  },
-  {
-    "op": "show",
-    "slot": "prince",
-    "asset": "prince",
-    "at": "right",
-    "transition": { "type": "fade", "durationMs": 650 }
-  },
-  {
     "op": "say",
     "speaker": "narrator",
     "text": "下一颗星球小得惊人：它一分钟自转一圈。在这里看日落，一分钟的间隔就够了。"
@@ -64,8 +50,6 @@
     "speaker": "narrator",
     "text": "王子真正的遗憾是：不能留在这个忠于职守的可怜人身边。为了让他每二十四小时多睡一次，他甚至愿意去找一万个替他转圈的提线木偶。"
   },
-  { "op": "hide", "slot": "lamplighter", "transition": { "type": "fade", "durationMs": 500 } },
-  { "op": "hide", "slot": "prince", "transition": { "type": "fade", "durationMs": 500 } },
   { "op": "fade", "to": "cover", "durationMs": 700 },
   { "op": "jump", "to": "geographer" }
 ]

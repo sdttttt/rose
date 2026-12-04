@@ -1,20 +1,6 @@
 [
   { "op": "bg", "asset": "merchant-planet", "transition": { "type": "fade", "durationMs": 900 } },
   { "op": "fade", "to": "clear", "durationMs": 700 },
-  {
-    "op": "show",
-    "slot": "merchant",
-    "asset": "merchant",
-    "at": "center",
-    "transition": { "type": "fade", "durationMs": 650 }
-  },
-  {
-    "op": "show",
-    "slot": "prince",
-    "asset": "prince",
-    "at": "right",
-    "transition": { "type": "fade", "durationMs": 650 }
-  },
   { "op": "say", "speaker": "merchant", "text": "一……二……三……四……五亿零一百万……" },
   { "op": "say", "speaker": "prince", "text": "你在做什么呀？" },
   {
@@ -56,8 +42,6 @@
   { "op": "wait", "ms": 500 },
   { "op": "say", "speaker": "narrator", "text": "商人张了张嘴，却什么也没说出来。王子继续赶路。" },
   { "op": "say", "speaker": "prince", "text": "大人们真是奇怪得离谱。" },
-  { "op": "hide", "slot": "merchant", "transition": { "type": "fade", "durationMs": 500 } },
-  { "op": "hide", "slot": "prince", "transition": { "type": "fade", "durationMs": 500 } },
   { "op": "fade", "to": "cover", "durationMs": 700 },
   { "op": "jump", "to": "lamplighter" }
 ]

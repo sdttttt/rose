@@ -2,20 +2,6 @@
   { "op": "bg", "asset": "b612", "transition": { "type": "none" } },
   { "op": "fade", "to": "clear", "durationMs": 700 },
   {
-    "op": "show",
-    "slot": "prince",
-    "asset": "prince",
-    "at": "left",
-    "transition": { "type": "fade", "durationMs": 650 }
-  },
-  {
-    "op": "show",
-    "slot": "rose",
-    "asset": "rose",
-    "at": "center",
-    "transition": { "type": "fade", "durationMs": 650 }
-  },
-  {
     "op": "say",
     "speaker": "narrator",
     "text": "那天早晨，他最后一次疏通火山，拔掉最后几株猴面包树苗，给玫瑰浇了最后一次水。"
@@ -41,7 +27,6 @@
   },
   { "op": "call", "to": "interlude" },
   { "op": "say", "speaker": "narrator", "text": "他趁候鸟迁徙的机会离开了。" },
-  { "op": "hide", "slot": "rose", "transition": { "type": "fade", "durationMs": 500 } },
   {
     "op": "say",
     "speaker": "prince",
@@ -57,7 +42,6 @@
     "speaker": "narrator",
     "text": "就这样，他开始了漫长的旅途。一颗星球，又一颗星球。"
   },
-  { "op": "hide", "slot": "prince", "transition": { "type": "fade", "durationMs": 500 } },
   { "op": "fade", "to": "cover", "durationMs": 700 },
   { "op": "jump", "to": "king" }
 ]

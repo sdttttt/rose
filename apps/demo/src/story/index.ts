@@ -6,7 +6,8 @@
  * without touching TypeScript. This module only assembles the story: the
  * compiler validates the JSON at startup, so the casts here are safe.
  *
- * Structure (chapters of the book):
+ * The story is a linear retelling with backgrounds only (no character
+ * sprites, no choices). Structure (chapters of the book):
  * - desert  (1-3)  crash landing, meeting the prince, the drawing
  * - b612    (4-6)  asteroid B-612, baobabs, volcanoes, sunsets
  * - rose    (7-8)  the rose arrives, pride and misunderstandings
@@ -43,12 +44,7 @@ export const story = defineStory({
   title: '小王子 · 星之章',
   design: { width: 1920, height: 1080 },
   entry: 'desert',
-  variables: {
-    metPrince: false,
-    drewSheep: false,
-    stayedWithRose: false,
-    tamed: false,
-  },
+  variables: {},
   characters: {
     narrator: { name: '旁白', color: '#9fb3c8' },
     pilot: { name: '飞行员', color: '#e8c07a' },
@@ -79,17 +75,6 @@ export const story = defineStory({
       well: 'assets/images/well.svg',
       'farewell-sky': 'assets/images/farewell-sky.svg',
       'fox-field': 'assets/images/fox-field.svg',
-      prince: 'assets/images/prince.svg',
-      rose: 'assets/images/rose.svg',
-      fox: 'assets/images/fox.svg',
-      king: 'assets/images/king.svg',
-      vain: 'assets/images/vain.svg',
-      tippler: 'assets/images/tippler.svg',
-      merchant: 'assets/images/merchant.svg',
-      lamplighter: 'assets/images/lamplighter.svg',
-      geographer: 'assets/images/geographer.svg',
-      snake: 'assets/images/snake.svg',
-      switchman: 'assets/images/switchman.svg',
     },
     audio: {
       'bgm-desert': 'assets/audio/bgm-desert.wav',

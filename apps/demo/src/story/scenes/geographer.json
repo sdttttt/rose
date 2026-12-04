@@ -2,25 +2,15 @@
   { "op": "bg", "asset": "geographer-planet", "transition": { "type": "fade", "durationMs": 900 } },
   { "op": "fade", "to": "clear", "durationMs": 700 },
   {
-    "op": "show",
-    "slot": "geographer",
-    "asset": "geographer",
-    "at": "center",
-    "transition": { "type": "fade", "durationMs": 650 }
-  },
-  {
-    "op": "show",
-    "slot": "prince",
-    "asset": "prince",
-    "at": "right",
-    "transition": { "type": "fade", "durationMs": 650 }
-  },
-  {
     "op": "say",
     "speaker": "narrator",
     "text": "最后一颗访过的星球，比前面几颗加起来还大。一位老先生坐在书桌前，写着一本厚得惊人的书。"
   },
-  { "op": "say", "speaker": "narrator", "text": "王子一出现，老先生从书页里抬起头来，眼睛一亮。" },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "小王子一出现，老先生从书页里抬起头来，眼睛一亮。"
+  },
   { "op": "say", "speaker": "geographer", "text": "瞧！来了一位探险家！" },
   { "op": "say", "speaker": "prince", "text": "你坐在这么大的桌子后面，是在做什么？" },
   {
@@ -57,8 +47,6 @@
     "text": "这是小王子第一次感到后悔。他重新想了想那朵曾经那么骄傲、那么让他困惑的花，发现自己放不下她。"
   },
   { "op": "say", "speaker": "geographer", "text": "别难过。去看看地球吧，那是颗有名望的星球。" },
-  { "op": "hide", "slot": "geographer", "transition": { "type": "fade", "durationMs": 500 } },
-  { "op": "hide", "slot": "prince", "transition": { "type": "fade", "durationMs": 500 } },
   { "op": "fade", "to": "cover", "durationMs": 700 },
   { "op": "jump", "to": "earth" }
 ]

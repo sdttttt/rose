@@ -12,16 +12,9 @@
     "text": "商人说，这样每周可以省出五十三分钟。我呢，如果真有五十三分钟可以随便支配，我会慢悠悠地，走向一口清泉。"
   },
   {
-    "op": "show",
-    "slot": "switchman",
-    "asset": "switchman",
-    "at": "center",
-    "transition": { "type": "fade", "durationMs": 650 }
-  },
-  {
     "op": "say",
     "speaker": "narrator",
-    "text": "在一条铁路边，王子遇见了扳道工。华丽的列车一辆接一辆呼啸而过，一年比一年快。"
+    "text": "在一条铁路边，小王子遇见了扳道工。华丽的列车一辆接一辆呼啸而过，一年比一年快。"
   },
   {
     "op": "say",
@@ -34,12 +27,11 @@
     "text": "只有孩子们知道自己在找什么。他们为一个布娃娃花费时间，布娃娃就变得很重要。要是有人把布娃娃拿走，他们会哭的……"
   },
   { "op": "say", "speaker": "switchman", "text": "他们真有福气。" },
-  { "op": "hide", "slot": "switchman", "transition": { "type": "fade", "durationMs": 500 } },
   { "op": "wait", "ms": 500 },
   {
     "op": "say",
     "speaker": "narrator",
-    "text": "夜深了。星星在头顶安静地亮着，沙漠一片冰凉。我和他坐在井边说话。"
+    "text": "夜深了。星星在头顶安静地亮着，沙漠一片冰凉。我和他坐在沙地上说话。"
   },
   { "op": "say", "speaker": "prince", "text": "沙漠这么美，是有原因的……" },
   { "op": "say", "speaker": "pilot", "text": "什么原因？" },

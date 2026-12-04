@@ -3,20 +3,6 @@
   { "op": "bg", "asset": "king-planet", "transition": { "type": "fade", "durationMs": 900 } },
   { "op": "fade", "to": "clear", "durationMs": 700 },
   {
-    "op": "show",
-    "slot": "king",
-    "asset": "king",
-    "at": "center",
-    "transition": { "type": "fade", "durationMs": 650 }
-  },
-  {
-    "op": "show",
-    "slot": "prince",
-    "asset": "prince",
-    "at": "right",
-    "transition": { "type": "fade", "durationMs": 650 }
-  },
-  {
     "op": "say",
     "speaker": "narrator",
     "text": "附近的第一颗星球上，住着一位国王。他穿着紫红色的貂皮袍子，端坐在简朴却威严的宝座上。"
@@ -52,40 +38,17 @@
   { "op": "say", "speaker": "narrator", "text": "国王翻开一本厚厚的册子，郑重其事地查找起来。" },
   { "op": "say", "speaker": "king", "text": "嗯……今晚，大约七点四十分。你会看到太阳多么听话。" },
   {
-    "op": "choice",
-    "prompt": "怎么回答这位国王？",
-    "options": [
-      {
-        "id": "accept",
-        "text": "接受大使的任命",
-        "body": [
-          {
-            "op": "say",
-            "speaker": "king",
-            "text": "等等，我决定任命你：做我的大使！你可以巡视各个星球，替我考察。"
-          },
-          { "op": "say", "speaker": "prince", "text": "好吧。不过你可别怪我走得太慢。" },
-          { "op": "say", "speaker": "king", "text": "放心，我全体臣民都会支持你。" },
-          {
-            "op": "say",
-            "speaker": "narrator",
-            "text": "全体臣民——加起来，大概也就他自己和一个随时待命的耗子。王子忍不住笑了。"
-          }
-        ]
-      },
-      {
-        "id": "decline",
-        "text": "拒绝，继续赶路",
-        "body": [
-          { "op": "say", "speaker": "prince", "text": "我要走了。这里没有我要找的东西。" },
-          { "op": "say", "speaker": "king", "text": "别走！我任命你做我的大使！" },
-          { "op": "say", "speaker": "prince", "text": "大人们真是奇怪。" }
-        ]
-      }
-    ]
+    "op": "say",
+    "speaker": "king",
+    "text": "等等，我决定任命你：做我的大使！你可以巡视各个星球，替我考察。"
   },
-  { "op": "hide", "slot": "king", "transition": { "type": "fade", "durationMs": 500 } },
-  { "op": "hide", "slot": "prince", "transition": { "type": "fade", "durationMs": 500 } },
+  { "op": "say", "speaker": "prince", "text": "好吧。不过你可别怪我走得太慢。" },
+  { "op": "say", "speaker": "king", "text": "放心，我全体臣民都会支持你。" },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "全体臣民——加起来，大概也就他自己和一只随时待命的耗子。王子忍不住笑了。"
+  },
   { "op": "fade", "to": "cover", "durationMs": 700 },
   { "op": "jump", "to": "vain" }
 ]

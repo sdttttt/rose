@@ -2,13 +2,6 @@
   { "op": "audio.bgm", "asset": "bgm-journey", "loop": true, "fadeMs": 1200 },
   { "op": "bg", "asset": "b612", "transition": { "type": "fade", "durationMs": 900 } },
   { "op": "fade", "to": "clear", "durationMs": 700 },
-  {
-    "op": "show",
-    "slot": "prince",
-    "asset": "prince",
-    "at": "center",
-    "transition": { "type": "fade", "durationMs": 650 }
-  },
   { "op": "say", "speaker": "narrator", "text": "小王子的星球，是一颗编号 B-612 的小行星。" },
   {
     "op": "say",

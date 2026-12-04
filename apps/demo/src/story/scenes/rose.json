@@ -2,13 +2,6 @@
   { "op": "audio.bgm", "asset": "bgm-rose", "loop": true, "fadeMs": 1000 },
   { "op": "bg", "asset": "b612", "transition": { "type": "fade", "durationMs": 900 } },
   { "op": "fade", "to": "clear", "durationMs": 700 },
-  {
-    "op": "show",
-    "slot": "prince",
-    "asset": "prince",
-    "at": "left",
-    "transition": { "type": "fade", "durationMs": 650 }
-  },
   { "op": "say", "speaker": "narrator", "text": "很快，我就知道了那朵花的故事。" },
   {
     "op": "say",
@@ -19,13 +12,6 @@
     "op": "say",
     "speaker": "narrator",
     "text": "她精心挑选颜色，慢吞吞地打扮自己，一片一片地调整花瓣的位置，然后，带着清晨的困倦绽放了。"
-  },
-  {
-    "op": "show",
-    "slot": "rose",
-    "asset": "rose",
-    "at": "center",
-    "transition": { "type": "fade", "durationMs": 650 }
   },
   { "op": "say", "speaker": "rose", "text": "哎……我还没睡醒呢。我的花瓣，是和太阳一起醒来的。" },
   { "op": "say", "speaker": "prince", "text": "你真美。" },
@@ -59,58 +45,13 @@
     "speaker": "narrator",
     "text": "小王子认真地照做，心里却越来越不安。她那些小小的谎言、小小的别扭，让他不知道该怎么办。"
   },
+  { "op": "say", "speaker": "prince", "text": "……我愿意听。你慢慢说，别急。" },
+  { "op": "say", "speaker": "rose", "text": "谢谢你。有些重要的东西，眼睛是看不见的。" },
+  { "op": "call", "to": "interlude" },
   {
-    "op": "choice",
-    "prompt": "你愿意留下来，听她说完吗？",
-    "options": [
-      {
-        "id": "stay",
-        "text": "留下来，听她说完",
-        "body": [
-          { "op": "set", "variable": "stayedWithRose", "value": { "kind": "lit", "value": true } },
-          {
-            "op": "say",
-            "speaker": "pilot",
-            "text": "我愿意听。她的别扭背后，大概藏着想说又说不出的话。"
-          },
-          {
-            "op": "say",
-            "speaker": "rose",
-            "text": "谢谢你。有些重要的东西，眼睛是看不见的。"
-          },
-          { "op": "call", "to": "interlude" }
-        ]
-      },
-      {
-        "id": "leave",
-        "text": "告诉她你还要赶路",
-        "body": [
-          { "op": "say", "speaker": "pilot", "text": "我还要去下一颗星球。" },
-          { "op": "say", "speaker": "rose", "text": "那就去吧。别回头。" },
-          {
-            "op": "say",
-            "speaker": "narrator",
-            "text": "她这样说的时候，刺微微收拢了一下。"
-          },
-          { "op": "call", "to": "interlude" }
-        ]
-      }
-    ]
-  },
-  {
-    "op": "if",
-    "cond": { "kind": "var", "name": "stayedWithRose" },
-    "then": [
-      {
-        "op": "say",
-        "speaker": "prince",
-        "text": "你刚才听得很认真。她其实很喜欢有人听她说话。可惜我那时太年轻，还不懂得怎样去爱她。"
-      }
-    ],
-    "else": [
-      { "op": "say", "speaker": "prince", "text": "你走得很快。她还没有说完。" },
-      { "op": "say", "speaker": "pilot", "text": "有时候，告别比留下更需要勇气。" }
-    ]
+    "op": "say",
+    "speaker": "prince",
+    "text": "她其实很喜欢有人听她说话。可惜我那时太年轻，还不懂得怎样去爱她。"
   },
   { "op": "fade", "to": "cover", "durationMs": 700 },
   { "op": "jump", "to": "departure" }

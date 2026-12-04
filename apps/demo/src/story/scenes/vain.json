@@ -1,20 +1,6 @@
 [
   { "op": "bg", "asset": "vain-planet", "transition": { "type": "fade", "durationMs": 900 } },
   { "op": "fade", "to": "clear", "durationMs": 700 },
-  {
-    "op": "show",
-    "slot": "vain",
-    "asset": "vain",
-    "at": "center",
-    "transition": { "type": "fade", "durationMs": 650 }
-  },
-  {
-    "op": "show",
-    "slot": "prince",
-    "asset": "prince",
-    "at": "right",
-    "transition": { "type": "fade", "durationMs": 650 }
-  },
   { "op": "say", "speaker": "vain", "text": "啊！一位崇拜者，来看我了！" },
   { "op": "say", "speaker": "narrator", "text": "在爱虚荣的人眼里，其他所有人，都是他的崇拜者。" },
   { "op": "say", "speaker": "prince", "text": "早上好。你戴的这顶帽子……真有趣。" },
@@ -44,8 +30,6 @@
     "speaker": "narrator",
     "text": "他离开了。爱虚荣的人举着帽子，还在等下一阵不存在的掌声。"
   },
-  { "op": "hide", "slot": "vain", "transition": { "type": "fade", "durationMs": 500 } },
-  { "op": "hide", "slot": "prince", "transition": { "type": "fade", "durationMs": 500 } },
   { "op": "fade", "to": "cover", "durationMs": 700 },
   { "op": "jump", "to": "tippler" }
 ]

@@ -3,13 +3,6 @@
   { "op": "bg", "asset": "farewell-sky", "transition": { "type": "fade", "durationMs": 1200 } },
   { "op": "fade", "to": "clear", "durationMs": 800 },
   {
-    "op": "show",
-    "slot": "prince",
-    "asset": "prince",
-    "at": "center",
-    "transition": { "type": "fade", "durationMs": 650 }
-  },
-  {
     "op": "say",
     "speaker": "narrator",
     "text": "一转眼，我修好了发动机。而小王子来到地球，也整整一周年了。"
@@ -62,43 +55,18 @@
   },
   { "op": "wait", "ms": 500 },
   {
-    "op": "if",
-    "cond": { "kind": "var", "name": "drewSheep" },
-    "then": [
-      {
-        "op": "say",
-        "speaker": "prince",
-        "text": "对了，你的任务还没完成。你要给我的羊画一个嘴罩，不然它会吃掉我的花……"
-      },
-      {
-        "op": "say",
-        "speaker": "prince",
-        "text": "还要画一根绳子，晚上把它拴住。答应我，别忘了。"
-      },
-      { "op": "say", "speaker": "narrator", "text": "我胡乱地画着，手抖得厉害。" },
-      {
-        "op": "say",
-        "speaker": "prince",
-        "text": "你知道，我认得出你画的东西。那只羊和别的都不一样……有你在，我就放心了。"
-      }
-    ],
-    "else": [
-      { "op": "say", "speaker": "prince", "text": "你还欠我一只羊呢。我一直在想……" },
-      {
-        "op": "say",
-        "speaker": "prince",
-        "text": "要是那只羊，趁我不在的时候，偷偷吃掉了我的玫瑰，那可怎么办……"
-      }
-    ]
+    "op": "say",
+    "speaker": "prince",
+    "text": "对了，你的任务还没完成。你要给我的羊画一个嘴罩，不然它会吃掉我的花……"
+  },
+  { "op": "say", "speaker": "prince", "text": "还要画一根绳子，晚上把它拴住。答应我，别忘了。" },
+  { "op": "say", "speaker": "narrator", "text": "我胡乱地画着，手抖得厉害。" },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "你知道，我认得出你画的东西。那只羊和别的都不一样……有你在，我就放心了。"
   },
   { "op": "wait", "ms": 500 },
-  {
-    "op": "show",
-    "slot": "snake",
-    "asset": "snake",
-    "at": "right",
-    "transition": { "type": "fade", "durationMs": 650 }
-  },
   {
     "op": "say",
     "speaker": "narrator",
@@ -139,8 +107,6 @@
     "speaker": "narrator",
     "text": "像一棵树被轻轻砍倒那样，他慢慢地、慢慢地，倒在了沙地上。沙地很软，甚至没有一点声音。"
   },
-  { "op": "hide", "slot": "snake", "transition": { "type": "fade", "durationMs": 500 } },
-  { "op": "hide", "slot": "prince", "transition": { "type": "fade", "durationMs": 800 } },
   { "op": "wait", "ms": 900 },
   {
     "op": "say",
@@ -150,7 +116,7 @@
   {
     "op": "say",
     "speaker": "narrator",
-    "text": "我天亮时找到他，他躺在那里，安静得像睡着了。那夜我没有看见他离开。"
+    "text": "那夜我没有看见他离开。他没有响动——大概因为，沙地很软，像一片羽毛落下时接住他的手。"
   },
   { "op": "wait", "ms": 800 },
   {
