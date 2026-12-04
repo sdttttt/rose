@@ -1,15 +1,22 @@
 /**
  * Demo story definition.
  *
- * Scenes are small command arrays. The rose scene calls an interlude scene to
- * demonstrate `call`/`return`, then jumps to the fox scene.
+ * Scene data lives in plain JSON files under `scenes/` so it can be edited
+ * without touching TypeScript. This module only assembles the story: the
+ * compiler validates the JSON at startup, so the casts here are safe.
+ *
+ * Scene notes:
+ * - desert: the pilot meets the prince; both choices set variables checked later.
+ * - rose: listen to the rose or leave; both paths call the interlude scene.
+ * - interlude: small called scene demonstrating `call`/`return`; ends with `return`.
+ * - fox: the taming choice sets `tamed`, which changes the ending lines.
  */
 
-import { defineStory } from '@rose/bootstrap-web';
-import { desertScene } from './scenes/desert';
-import { foxScene } from './scenes/fox';
-import { interludeScene } from './scenes/interlude';
-import { roseScene } from './scenes/rose';
+import { defineStory, type SourceCommand } from '@rose/bootstrap-web';
+import desertScene from './scenes/desert.json';
+import foxScene from './scenes/fox.json';
+import interludeScene from './scenes/interlude.json';
+import roseScene from './scenes/rose.json';
 
 export const story = defineStory({
   format: 'lp-story-source',
@@ -48,9 +55,9 @@ export const story = defineStory({
     },
   },
   scenes: {
-    desert: { title: '沙漠', commands: desertScene },
-    rose: { title: '玫瑰', commands: roseScene },
-    interlude: { title: '风的插曲', commands: interludeScene },
-    fox: { title: '狐狸', commands: foxScene },
+    desert: { title: '沙漠', commands: desertScene as SourceCommand[] },
+    rose: { title: '玫瑰', commands: roseScene as SourceCommand[] },
+    interlude: { title: '风的插曲', commands: interludeScene as SourceCommand[] },
+    fox: { title: '狐狸', commands: foxScene as SourceCommand[] },
   },
 });
