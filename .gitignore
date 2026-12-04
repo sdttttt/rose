@@ -5,3 +5,4 @@ dist/
 *.log
 coverage/
 .openidea/
+packages/wasm-expr/rust/target/

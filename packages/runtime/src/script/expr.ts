@@ -8,6 +8,16 @@
 import type { JsonValue } from '@rose/plugin-sdk';
 import type { BinaryOp, Expr } from './source';
 
+/**
+ * Pluggable evaluator for story expressions. The default path evaluates in
+ * JavaScript; hosts may inject a WASM-backed engine through createRuntime.
+ * Implementations must mirror evaluateExpr's semantics, including its
+ * strict typing and zero-division behavior.
+ */
+export interface ExprEngine {
+  evaluate(expr: Expr, vars: Readonly<Record<string, JsonValue>>): JsonValue;
+}
+
 export class ExpressionError extends Error {
   constructor(message: string) {
     super(message);

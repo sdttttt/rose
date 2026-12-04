@@ -16,6 +16,7 @@
     "@rose/presentation-dom": "workspace:*",
     "@rose/runtime": "workspace:*",
     "@rose/storage-web": "workspace:*",
+    "@rose/wasm-expr": "workspace:*",
     "@rose/wasm-web": "workspace:*"
   }
 }

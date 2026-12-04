@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@rose/bootstrap-web": "workspace:*",
-    "@rose/presentation-dom": "workspace:*"
+    "@rose/presentation-dom": "workspace:*",
+    "@rose/wasm-expr": "workspace:*"
   }
 }

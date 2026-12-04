@@ -1,0 +1,16 @@
+{
+  "name": "@rose/wasm-expr",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./wasm/expr.wasm": "./wasm/expr.wasm"
+  },
+  "dependencies": {
+    "@rose/plugin-sdk": "workspace:*",
+    "@rose/runtime": "workspace:*",
+    "@rose/wasm-web": "workspace:*"
+  }
+}

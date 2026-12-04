@@ -18,7 +18,7 @@ import type {
 } from '@rose/plugin-sdk';
 import { SettingsServiceToken } from '@rose/plugin-sdk';
 import { createRuntime, compileStory, type CompiledStory, type StoryInput } from '@rose/runtime';
-import type { Runtime } from '@rose/runtime';
+import type { ExprEngine, Runtime } from '@rose/runtime';
 import {
   createDefaultUiPlugin,
   DomPresentation,
@@ -45,6 +45,8 @@ export interface CreateWebRuntimeOptions {
   wasm?: WasmBridge;
   plugins?: Plugin[];
   disableBuiltins?: string[];
+  /** Optional replacement for the built-in JavaScript expression evaluator. */
+  exprEngine?: ExprEngine;
   logger?: Logger;
   databaseName?: string;
 }
@@ -119,6 +121,7 @@ export function createWebRuntime(options: CreateWebRuntimeOptions): Runtime {
       [InputControlToken, presentation.input],
     ],
     ...(options.disableBuiltins === undefined ? {} : { disableBuiltins: options.disableBuiltins }),
+    ...(options.exprEngine === undefined ? {} : { exprEngine: options.exprEngine }),
     logger: options.logger ?? consoleLogger,
   });
 
@@ -143,6 +146,7 @@ export type {
   SourceCommand,
   ChoiceOptionSource,
   Expr,
+  ExprEngine,
   Runtime,
 } from '@rose/runtime';
 export type { ThemeTokens, PresentationPreferences } from '@rose/presentation-dom';
@@ -150,3 +154,4 @@ export type { Plugin, Logger, SaveService } from '@rose/plugin-sdk';
 
 export { SaveServiceToken, SettingsServiceToken, HistoryServiceToken } from '@rose/plugin-sdk';
 export { InputControlToken, LayerServiceToken } from '@rose/presentation-dom';
+export { createWasmExprEngine, WasmExprEngine } from '@rose/wasm-expr';

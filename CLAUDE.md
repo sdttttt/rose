@@ -19,6 +19,7 @@ bun run test             # vitest run
 bun run test:coverage    # vitest run --coverage（阈值：语句 90 / 分支 80 / 函数 88 / 行 93）
 bun run test:watch       # vitest watch
 bun run generate:audio   # 重新生成 demo 的占位 WAV 音频
+bun run build:wasm       # 构建 wasm-expr 的 Rust 模块（需要 Rust 工具链，产物已提交）
 bun run hooks:install    # 设置 core.hooksPath 到 .githooks（bun install 会自动执行）
 ```
 
@@ -42,6 +43,7 @@ apps/demo
   -> @rose/bootstrap-web
        -> @rose/runtime            -> @rose/plugin-sdk
        -> @rose/presentation-dom   -> @rose/plugin-sdk
+       -> @rose/wasm-expr          -> @rose/plugin-sdk + runtime + wasm-web
        -> clock-web / env-web / assets-web / storage-web / audio-web / wasm-web
             -> @rose/plugin-sdk
 ```
@@ -132,6 +134,6 @@ Bun 使用隔离式 workspace 链接：一个包只能 import 自己 `package.js
 ## 当前范围与已知缺口
 
 - `storage-mygo`（bbolt）尚未实现。
-- WASM 只有契约与基础版 `wasm-web` 桥，没有接入 Rust 模块。
+- WASM：`wasm-expr` 提供基于 Rust（`packages/wasm-expr/rust`）的表达式求值引擎，经自定义 JSON ABI（`rose_alloc`/`rose_free`/`rose_eval`）与 `wasm-web` 桥接入，`createRuntime({ exprEngine })` 注入、失败回退 JS。基准结论：微型表达式求值 WASM 全面慢于 JS（边界序列化开销主导），WASM 只适合重计算场景。`wasm/expr.wasm` 产物已提交，无需 Rust 工具链即可使用。
 - V1 明确不包含：文本内联标记、调试面板、热重载、外部插件动态加载、Canvas/WebGL 特效、存档缩略图、自制 DSL。
 - Demo 剧本与资源位于 `apps/demo/src/story` 与 `apps/demo/public/assets`。

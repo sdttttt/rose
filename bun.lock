@@ -23,6 +23,7 @@
       "dependencies": {
         "@rose/bootstrap-web": "workspace:*",
         "@rose/presentation-dom": "workspace:*",
+        "@rose/wasm-expr": "workspace:*",
       },
     },
     "packages/assets-web": {
@@ -51,6 +52,7 @@
         "@rose/presentation-dom": "workspace:*",
         "@rose/runtime": "workspace:*",
         "@rose/storage-web": "workspace:*",
+        "@rose/wasm-expr": "workspace:*",
         "@rose/wasm-web": "workspace:*",
       },
     },
@@ -91,6 +93,15 @@
       "version": "0.1.0",
       "dependencies": {
         "@rose/plugin-sdk": "workspace:*",
+      },
+    },
+    "packages/wasm-expr": {
+      "name": "@rose/wasm-expr",
+      "version": "0.1.0",
+      "dependencies": {
+        "@rose/plugin-sdk": "workspace:*",
+        "@rose/runtime": "workspace:*",
+        "@rose/wasm-web": "workspace:*",
       },
     },
     "packages/wasm-web": {
@@ -287,6 +298,8 @@
     "@rose/runtime": ["@rose/runtime@workspace:packages/runtime"],
 
     "@rose/storage-web": ["@rose/storage-web@workspace:packages/storage-web"],
+
+    "@rose/wasm-expr": ["@rose/wasm-expr@workspace:packages/wasm-expr"],
 
     "@rose/wasm-web": ["@rose/wasm-web@workspace:packages/wasm-web"],
 

@@ -19,6 +19,7 @@ import type {
   WasmBridge,
 } from '@rose/plugin-sdk';
 import type { StoryInput } from '../script/ir';
+import type { ExprEngine } from '../script/expr';
 
 export interface RuntimePorts {
   clock: Clock;
@@ -40,5 +41,7 @@ export interface CreateRuntimeOptions {
   extraServices?: Array<[ServiceToken<unknown>, unknown]>;
   /** Built-in plugin ids to skip: settings, audio, save, history. */
   disableBuiltins?: string[];
+  /** Optional replacement for the built-in JavaScript expression evaluator. */
+  exprEngine?: ExprEngine;
   logger?: Logger;
 }

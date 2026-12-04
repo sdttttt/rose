@@ -19,6 +19,11 @@ export interface WasmInstance {
     payload: JsonValue,
     options?: { token?: CancellationToken; timeoutMs?: number },
   ): Promise<T>;
+  /**
+   * Synchronous variant of `invoke`. WASM exports are synchronous; hot paths
+   * such as expression evaluation use this to avoid promise overhead.
+   */
+  invokeSync<T = JsonValue>(exportName: string, payload: JsonValue): T;
   dispose(): Promise<void>;
 }
 

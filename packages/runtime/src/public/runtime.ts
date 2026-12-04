@@ -31,6 +31,8 @@ import type { ExecutionState, Pending } from '../engine/state';
 import { PluginHost } from '../kernel/plugin-host';
 import { compileStory } from '../script/compile';
 import type { CompiledStory, ResolvedTarget, StoryInput } from '../script/ir';
+import type { Expr } from '../script/source';
+import type { ExprEngine } from '../script/expr';
 import { evaluateExpr, truthy } from '../script/expr';
 import { createAudioPlugin } from '../plugins/audio/audio-plugin';
 import { createHistoryPlugin } from '../plugins/history/history-plugin';
@@ -70,6 +72,7 @@ export class Runtime implements RuntimeFacade {
   private readonly logger: Logger;
   private readonly pluginHost: PluginHost;
   private readonly storyInfo: RuntimeStoryInfo;
+  private readonly exprEngine: ExprEngine | null;
   // Current run state. Replaced on start/restore.
   private state: ExecutionState | null = null;
   private source: CancellationSource | null = null;
@@ -85,6 +88,7 @@ export class Runtime implements RuntimeFacade {
     this.compiled = isCompiledStory(options.story) ? options.story : compileStory(options.story);
     this.ports = options.ports;
     this.logger = options.logger ?? nullLogger;
+    this.exprEngine = options.exprEngine ?? null;
     this.storyInfo = {
       id: this.compiled.id,
       version: this.compiled.version,
@@ -427,7 +431,7 @@ export class Runtime implements RuntimeFacade {
         const options: PendingChoiceView[] = [];
         for (const option of instruction.options) {
           if (option.once && state.usedChoices.includes(option.id)) continue;
-          if (option.when && !truthy(evaluateExpr(option.when, state.vars))) continue;
+          if (option.when && !truthy(this.evalExpr(option.when, state.vars))) continue;
           options.push({ id: option.id, text: option.text, target: { ...option.target } });
         }
         state.pc = instruction.endPc;
@@ -455,12 +459,12 @@ export class Runtime implements RuntimeFacade {
         return;
       }
       case 'set': {
-        state.vars[instruction.variable] = evaluateExpr(instruction.value, state.vars);
+        state.vars[instruction.variable] = this.evalExpr(instruction.value, state.vars);
         state.pc += 1;
         return;
       }
       case 'branch': {
-        if (truthy(evaluateExpr(instruction.cond, state.vars))) {
+        if (truthy(this.evalExpr(instruction.cond, state.vars))) {
           state.pc += 1;
         } else {
           this.gotoTarget(instruction.elseTarget);
@@ -553,6 +557,11 @@ export class Runtime implements RuntimeFacade {
         );
       }
     }
+  }
+
+  /** Evaluates through the injected engine when one is configured. */
+  private evalExpr(expr: Expr, vars: Readonly<Record<string, JsonValue>>): JsonValue {
+    return this.exprEngine ? this.exprEngine.evaluate(expr, vars) : evaluateExpr(expr, vars);
   }
 
   private makeLine(instruction: { speaker?: string; text: string; voice?: string }): DialogueLine {

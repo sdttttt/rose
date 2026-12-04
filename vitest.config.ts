@@ -27,6 +27,7 @@ export default defineConfig({
             'packages/clock-web/test/**/*.test.ts',
             'packages/storage-web/test/**/*.test.ts',
             'packages/wasm-web/test/**/*.test.ts',
+            'packages/wasm-expr/test/**/*.test.ts',
           ],
         },
       },
