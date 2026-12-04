@@ -14,13 +14,14 @@ export interface ThemeTokens {
 }
 
 export const DEFAULT_THEME: ThemeTokens = {
-  fontFamily: '"Noto Serif SC", "Songti SC", "STSong", "SimSun", "Microsoft YaHei", serif',
-  textColor: '#f7f0e2',
-  boxBackground: 'rgba(8, 14, 28, 0.86)',
-  boxBorderColor: 'rgba(255, 209, 102, 0.42)',
+  fontFamily:
+    '"Noto Sans SC", "PingFang SC", "Heiti SC", "Source Han Sans SC", "Microsoft YaHei", sans-serif',
+  textColor: '#ffffff',
+  boxBackground: 'linear-gradient(to bottom, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.92))',
+  boxBorderColor: 'rgba(255, 255, 255, 0.45)',
   accentColor: '#ffd166',
-  choiceBackground: 'rgba(13, 22, 44, 0.9)',
-  choiceHoverBackground: 'rgba(38, 54, 92, 0.96)',
+  choiceBackground: 'linear-gradient(to bottom, rgba(12, 12, 14, 0.92), rgba(0, 0, 0, 0.95))',
+  choiceHoverBackground: 'rgba(255, 255, 255, 0.16)',
 };
 
 /** Merges a partial theme with the defaults and writes the CSS variables. */

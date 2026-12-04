@@ -203,7 +203,7 @@ export class DomStage implements StagePort {
   ): Promise<void> {
     const generation = (this.fadeGeneration += 1);
     const duration = options.durationMs ?? (this.options.env.prefersReducedMotion() ? 0 : 600);
-    this.transition.style.backgroundColor = options.color ?? '#05070d';
+    this.transition.style.backgroundColor = options.color ?? '#000000';
     this.transition.hidden = false;
     const from = Number(this.transition.style.opacity || '0');
     const target = to === 'cover' ? 1 : 0;
