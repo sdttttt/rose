@@ -20,6 +20,7 @@ bun run test:coverage    # vitest run --coverage（阈值：语句 90 / 分支 8
 bun run test:watch       # vitest watch
 bun run generate:audio   # 重新生成 demo 的占位 WAV 音频
 bun run rose             # @rose/cli：rose check/dev/build/new <dir>，配置文件驱动的游戏生成器
+bun run build:cli        # 把 @rose/cli 编译为独立二进制（packages/cli/dist/rose）
 bun run build:wasm       # 构建 wasm-expr 的 Rust 模块（需要 Rust 工具链，产物已提交）
 bun run hooks:install    # 设置 core.hooksPath 到 .githooks（bun install 会自动执行）
 ```

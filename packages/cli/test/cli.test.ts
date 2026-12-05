@@ -53,4 +53,10 @@ describe('runCli', () => {
     const { io: checkIo } = recordingIo();
     expect(await runCli(['check', dir], checkIo)).toBe(0);
   });
+
+  it('can be imported as a module without executing', async () => {
+    // The entry guard must not fire when bin.ts is imported (vitest's argv[1]
+    // is the test runner, not bin.ts). Importing it covers the guard logic.
+    await import('../src/bin');
+  });
 });

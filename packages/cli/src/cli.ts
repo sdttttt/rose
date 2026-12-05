@@ -64,7 +64,19 @@ function parseArgs(argv: string[]): ParsedArgs {
   return { command, positional, flags };
 }
 
+/**
+ * Build-time version injection: `scripts/build-cli.ts` passes
+ * `--define process.ROSE_VERSION="..."` when compiling the standalone
+ * binary. When missing (running from source), fall back to package.json.
+ */
+function buildTimeVersion(): string | undefined {
+  if (typeof process === 'undefined') return undefined;
+  return (process as { ROSE_VERSION?: string }).ROSE_VERSION;
+}
+
 export async function readCliVersion(): Promise<string> {
+  const injected = buildTimeVersion();
+  if (injected !== undefined && injected !== '') return injected;
   try {
     const parsed: unknown = JSON.parse(
       await readFile(fileURLToPath(new URL('../package.json', import.meta.url)), 'utf8'),
@@ -74,7 +86,7 @@ export async function readCliVersion(): Promise<string> {
       if (typeof version === 'string') return version;
     }
   } catch {
-    // Fall through to the placeholder.
+    // Fall through to the placeholder (compiled binaries).
   }
   return '0.0.0-dev';
 }

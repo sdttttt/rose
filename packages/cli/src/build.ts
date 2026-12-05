@@ -4,11 +4,15 @@
  * The pipeline is identical to `rose dev`; the output lands in
  * `<projectDir>/dist` (or `--out-dir`) with relative asset URLs, so the
  * built game can be served from any static file host.
+ *
+ * Vite is imported lazily so commands that never build stay usable in
+ * environments without vite installed (e.g. the compiled binary).
  */
 
-import { build } from 'vite';
 import { consoleIo, checkProjectOrReport, type CheckIo } from './run';
+import { delegateToSourceCli } from './delegate';
 import { createViteConfig } from './vite-config';
+import { importVite, ViteNotFoundError } from './vite-loader';
 
 export interface BuildOptions {
   outDir?: string;
@@ -29,8 +33,16 @@ export async function runBuild(
     ...(options.outDir === undefined ? {} : { outDir: options.outDir }),
   });
   try {
+    const { build } = await importVite();
     await build(config);
   } catch (cause) {
+    if (cause instanceof ViteNotFoundError) {
+      const flags = options.outDir === undefined ? [] : ['--out-dir', options.outDir];
+      const delegated = await delegateToSourceCli(['build', projectDir, ...flags]);
+      if (delegated !== null) return delegated;
+      io.error(`构建失败：${cause.message}`);
+      return 1;
+    }
     io.error(`构建失败：${cause instanceof Error ? cause.message : String(cause)}`);
     return 1;
   }

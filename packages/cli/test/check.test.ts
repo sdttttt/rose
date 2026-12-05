@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { fileURLToPath } from 'node:url';
-import { runCheck } from '../src';
+import { checkProjectOrReport, runCheck } from '../src';
 import { createTempProject, manifestOf, recordingIo } from './helpers';
 
 const FIXTURE = fileURLToPath(new URL('./fixtures/little-prince', import.meta.url));
@@ -83,5 +83,15 @@ describe('runCheck', () => {
     expect(await runCheck(FIXTURE, io)).toBe(0);
     expect(errors).toEqual([]);
     expect(logs.join('\n')).toContain('检查通过');
+  });
+
+  it('checkProjectOrReport reports story compile failures', async () => {
+    const dir = await createTempProject({
+      'game.json': manifestOf(),
+      'story/scenes/main.json': '[{ "op": "jump", "to": "missing-scene" }]',
+    });
+    const { io, errors } = recordingIo();
+    expect(await checkProjectOrReport(dir, io)).toBeNull();
+    expect(errors.join('\n')).toContain('E_UNRESOLVED_TARGET');
   });
 });

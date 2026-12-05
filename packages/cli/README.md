@@ -53,3 +53,21 @@ rose new <dir> [--title TITLE]    # 在空目录创建脚手架（含占位背�
 - 生成产物与源码消费方式与仓库一致：Vite alias 直接指向各包 `src/`，
   `wasm/expr.wasm` 通过 `@rose/wasm-expr` 的导出注入。
 - 存档兼容性由故事 `fingerprint` 保证；自动扫描的资源清单按键名排序，指纹稳定。
+
+## 打包为独立二进制
+
+```bash
+bun run build:cli                 # 产物：packages/cli/dist/rose（当前平台）
+bun run build:cli -- --target bun-linux-x64   # 交叉编译（bun <target> 三元组）
+```
+
+二进制能力边界（由 bun `--compile` 的限制决定）：
+
+| 命令                                      | 能力                                                                                                                                      |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `rose version` / `help` / `new` / `check` | **完全独立**：编译器已打包进二进制，任意机器可用                                                                                          |
+| `rose dev` / `rose build`                 | 需要可解析的 vite：二进制放在仓库（或任何含 `node_modules/vite` 的环境）内运行时自动委托 `bun` 子进程执行源码 CLI；脱离环境时报出明确指引 |
+
+原因：vite 依赖 rolldown 的原生 `.node` 绑定，bun `--compile` 无法将其嵌入
+二进制，而编译产物内的裸模块解析也不回退磁盘，因此 vite 只能在源码环境中
+运行。版本号在构建时通过 `--define process.ROSE_VERSION` 注入。

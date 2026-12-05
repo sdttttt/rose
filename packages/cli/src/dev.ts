@@ -4,11 +4,17 @@
  * Loads and compiles the project first so authors see manifest and story
  * errors in the terminal instead of only in the browser. Config, scene, and
  * asset changes trigger a full reload through the rose Vite plugin.
+ *
+ * Vite is imported lazily so commands that never serve or build (`rose
+ * check`, `rose new`) stay usable in environments without vite installed
+ * (e.g. the compiled standalone binary).
  */
 
-import { createServer, type ViteDevServer } from 'vite';
+import type { ViteDevServer } from 'vite';
 import { consoleIo, checkProjectOrReport, type CheckIo } from './run';
+import { delegateToSourceCli } from './delegate';
 import { createViteConfig } from './vite-config';
+import { importVite, ViteNotFoundError } from './vite-loader';
 import type { RoseProject } from './project';
 
 export interface DevOptions {
@@ -20,6 +26,7 @@ export async function startDevServer(
   project: RoseProject,
   options: DevOptions = {},
 ): Promise<ViteDevServer> {
+  const { createServer } = await importVite();
   const config = await createViteConfig({
     projectDir: project.dir,
     mode: 'dev',
@@ -42,7 +49,19 @@ export async function runDev(
   const checked = await checkProjectOrReport(projectDir, io);
   if (!checked) return 1;
 
-  const server = await startDevServer(checked.project, options);
+  let server: ViteDevServer;
+  try {
+    server = await startDevServer(checked.project, options);
+  } catch (cause) {
+    if (cause instanceof ViteNotFoundError) {
+      const flags = options.port === undefined ? [] : ['--port', String(options.port)];
+      const delegated = await delegateToSourceCli(['dev', projectDir, ...flags]);
+      if (delegated !== null) return delegated;
+      io.error(`启动失败：${cause.message}`);
+      return 1;
+    }
+    throw cause;
+  }
   io.log(`✔ ${checked.project.manifest.title}`);
   for (const url of server.resolvedUrls?.local ?? []) io.log(`  开发服务器已启动：${url}`);
   for (const url of server.resolvedUrls?.network ?? []) io.log(`  局域网访问：${url}`);

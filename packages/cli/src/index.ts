@@ -53,8 +53,16 @@ export {
   ROSE_CONFIG_ID,
   ROSE_ENTRY_ID,
   ROSE_STORY_ID,
-  templateDir,
   toEntryConfig,
   type RoseEntryConfig,
   type RoseViteOptions,
 } from './vite-config';
+export { materializeTemplateRoot, TEMPLATE_ENTRY_TS, TEMPLATE_INDEX_HTML } from './template';
+export {
+  findNodeModule,
+  importVite,
+  loadViteFromDisk,
+  resolveEntryFile,
+  ViteNotFoundError,
+} from './vite-loader';
+export { delegateToSourceCli, findSourceCliEntry } from './delegate';

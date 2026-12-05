@@ -15,22 +15,22 @@
  * after a file change always sees fresh data.
  */
 
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
+import * as os from 'node:os';
 import * as path from 'node:path';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { compileStory, type CompiledStory } from '@rose/runtime';
 import type { Alias, Plugin, UserConfig } from 'vite';
 import { isRecord } from './diagnostic';
 import { loadProject, MANIFEST_FILE_NAME, type RoseProject } from './project';
+import { materializeTemplateRoot } from './template';
 import type { TitleScreenManifest } from './manifest';
 
 export const ROSE_ENTRY_ID = 'virtual:rose-entry';
 export const ROSE_CONFIG_ID = 'virtual:rose-config';
 export const ROSE_STORY_ID = 'virtual:rose-story';
-
-/** Where the static page shell lives (index.html + a one-line bootstrap). */
-export const templateDir = fileURLToPath(new URL('../template/', import.meta.url));
 
 /** Data injected into the generated entry via `virtual:rose-config`. */
 export interface RoseEntryConfig {
@@ -180,34 +180,35 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/**
- * Builds Vite resolve aliases from the workspace `packages/*` export maps,
- * so every internal package and subpath export resolves to its source.
- * Each alias is a regex that tolerates a Vite query suffix (`?url`), and
- * longer keys are ordered first: `@rose/x/style.css` must win over `@rose/x`.
- */
-export async function createWorkspaceAliases(): Promise<Alias[]> {
-  const packagesDir = fileURLToPath(new URL('../../', import.meta.url));
-  const entries = await readdir(packagesDir, { withFileTypes: true });
+/** Internal packages the generated entry (and its imports) may reference. */
+const WORKSPACE_PACKAGES = [
+  'assets-web',
+  'audio-web',
+  'bootstrap-web',
+  'clock-web',
+  'env-web',
+  'plugin-sdk',
+  'presentation-dom',
+  'runtime',
+  'storage-web',
+  'wasm-expr',
+  'wasm-web',
+];
+
+interface PackageExports {
+  name: string;
+  packageDir: string;
+  exportsMap: Record<string, unknown>;
+}
+
+function buildAliases(packages: PackageExports[]): Alias[] {
   const resolved: Array<{ request: string; replacement: string }> = [];
-  for (const entry of entries) {
-    if (!entry.isDirectory()) continue;
-    const packageDir = path.join(packagesDir, entry.name);
-    let exportsMap: unknown;
-    try {
-      const parsed: unknown = JSON.parse(
-        await readFile(path.join(packageDir, 'package.json'), 'utf8'),
-      );
-      exportsMap = isRecord(parsed) ? parsed.exports : undefined;
-    } catch {
-      continue;
-    }
-    if (!isRecord(exportsMap)) continue;
+  for (const { name, packageDir, exportsMap } of packages) {
     for (const [subPath, target] of Object.entries(exportsMap)) {
       if (typeof target !== 'string') continue;
       const rest = subPath === '.' ? '' : subPath.slice(1);
       resolved.push({
-        request: `@rose/${entry.name}${rest}`,
+        request: `@rose/${name}${rest}`,
         replacement: path.resolve(packageDir, target),
       });
     }
@@ -217,6 +218,118 @@ export async function createWorkspaceAliases(): Promise<Alias[]> {
     find: new RegExp(`^${escapeRegExp(request)}(\\?.*)?$`),
     replacement: `${replacement}$1`,
   }));
+}
+
+async function readExportsMap(packageDir: string): Promise<Record<string, unknown> | null> {
+  try {
+    const parsed: unknown = JSON.parse(
+      await readFile(path.join(packageDir, 'package.json'), 'utf8'),
+    );
+    return isRecord(parsed) && isRecord(parsed.exports) ? parsed.exports : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Scans the workspace `packages/*` directories next to the CLI source and
+ * builds aliases from their `exports` maps. This is the fast path when the
+ * CLI runs from a repository checkout; it yields nothing for a compiled
+ * binary, whose `import.meta.url` points into the embedded filesystem.
+ */
+async function scanWorkspaceAliases(): Promise<Alias[]> {
+  let packagesDir: string;
+  try {
+    packagesDir = fileURLToPath(new URL('../../', import.meta.url));
+    const entries = await readdir(packagesDir, { withFileTypes: true });
+    const packages: PackageExports[] = [];
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      const packageDir = path.join(packagesDir, entry.name);
+      const exportsMap = await readExportsMap(packageDir);
+      if (exportsMap) packages.push({ name: entry.name, packageDir, exportsMap });
+    }
+    return packages.length > 0 ? buildAliases(packages) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Walks up from a resolved file until it finds its package directory. */
+function findPackageDir(resolvedFile: string): string | null {
+  let dir = path.dirname(resolvedFile);
+  for (let depth = 0; depth < 10; depth += 1) {
+    if (existsSync(path.join(dir, 'package.json'))) return dir;
+    const parent = path.dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
+  }
+  return null;
+}
+
+/**
+ * Resolves `@rose/*` through the node module graph instead of a sibling
+ * `packages/` scan. This is what a compiled standalone binary uses: it has
+ * no source tree, so packages are located via the module system, starting
+ * from the binary's own directory (which sits inside the workspace, where
+ * `node_modules/@rose/*` links exist), then the project, then the cwd.
+ */
+function resolveWorkspaceAliases(projectDir?: string): Alias[] {
+  const candidates = [fileURLToPath(import.meta.url), process.execPath, projectDir, process.cwd()]
+    .filter((candidate): candidate is string => typeof candidate === 'string' && candidate !== '')
+    .map((candidate) => path.dirname(candidate));
+
+  const seen = new Set<string>();
+  for (const base of candidates) {
+    if (seen.has(base)) continue;
+    seen.add(base);
+    let req: ReturnType<typeof createRequire>;
+    try {
+      req = createRequire(path.join(base, 'package.json'));
+    } catch {
+      continue;
+    }
+    const packages: PackageExports[] = [];
+    for (const name of WORKSPACE_PACKAGES) {
+      try {
+        const packageDir = findPackageDir(req.resolve(`@rose/${name}`));
+        if (!packageDir) continue;
+        const exportsMap = readExportsMapSync(packageDir);
+        if (exportsMap) packages.push({ name, packageDir, exportsMap });
+      } catch {
+        continue;
+      }
+    }
+    if (packages.length >= WORKSPACE_PACKAGES.length) return buildAliases(packages);
+  }
+  return [];
+}
+
+function readExportsMapSync(packageDir: string): Record<string, unknown> | null {
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(path.join(packageDir, 'package.json'), 'utf8'));
+    return isRecord(parsed) && isRecord(parsed.exports) ? parsed.exports : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Builds Vite resolve aliases so every internal package and subpath export
+ * resolves to its source. Each alias is a regex that tolerates a Vite query
+ * suffix (`?url`), and longer keys are ordered first: `@rose/x/style.css`
+ * must win over `@rose/x`.
+ *
+ * Resolution strategy: scan the repository layout when running from source;
+ * fall back to node module resolution (compiled binaries, or checkouts where
+ * the packages live in a different location).
+ */
+export async function createWorkspaceAliases(projectDir?: string): Promise<Alias[]> {
+  const scanned = await scanWorkspaceAliases();
+  if (scanned.length > 0) return scanned;
+  const resolved = resolveWorkspaceAliases(projectDir);
+  if (resolved.length > 0) return resolved;
+  return scanWorkspaceAliases();
 }
 
 export interface RoseViteOptions {
@@ -232,14 +345,19 @@ export interface RoseViteOptions {
 export async function createViteConfig(options: RoseViteOptions): Promise<UserConfig> {
   const { projectDir, mode } = options;
   const config: UserConfig = {
-    root: templateDir,
+    // Materialized from string templates so a compiled binary works without
+    // package-relative files on disk.
+    root: await materializeTemplateRoot(),
     base: './',
     publicDir: existsSync(path.join(projectDir, 'assets'))
       ? path.join(projectDir, 'assets')
       : false,
+    // Stable cache location: the materialized root is a fresh temp dir per
+    // process, so the default (root/node_modules/.vite) would never be reused.
+    cacheDir: path.join(os.tmpdir(), 'rose-vite-cache'),
     clearScreen: false,
     plugins: [rosePlugin(projectDir)],
-    resolve: { alias: await createWorkspaceAliases() },
+    resolve: { alias: await createWorkspaceAliases(projectDir) },
   };
   if (mode === 'dev') {
     config.server = options.port === undefined ? {} : { port: options.port };
