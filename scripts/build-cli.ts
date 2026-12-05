@@ -36,7 +36,14 @@ const pkg = JSON.parse(readFileSync(path.join(repoRoot, 'packages/cli/package.js
 };
 const version = pkg.version ?? '0.0.0-dev';
 
-const outfile = path.join(repoRoot, 'packages/cli/dist/rose');
+// Cross-compiled artifacts carry the platform in the file name so a release
+// matrix can upload them side by side; the default keeps the bare `rose`.
+const isWindowsTarget = target !== undefined && target.includes('windows');
+const outfile =
+  target === undefined || target.startsWith('-')
+    ? path.join(repoRoot, 'packages/cli/dist/rose')
+    : path.join(repoRoot, 'packages/cli/dist', `rose-${target}${isWindowsTarget ? '.exe' : ''}`);
+
 const args = [
   'build',
   '--compile',

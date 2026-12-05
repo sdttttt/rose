@@ -1,5 +1,7 @@
 # Rose · AVG Runtime
 
+[![CI](https://github.com/sdttttt/rose/actions/workflows/ci.yml/badge.svg)](https://github.com/sdttttt/rose/actions/workflows/ci.yml)
+
 一个不依赖前端框架的纯 DOM AVG 运行时与 Web Demo。Runtime 核心与浏览器宿主解耦，音频、存储、时钟、环境等能力通过端口注入，并按宿主拆分为独立适配器包。
 
 仓库：<https://github.com/sdttttt/rose>
