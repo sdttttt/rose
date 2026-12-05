@@ -35,6 +35,7 @@ export default {
         'runtime',
         'presentation-dom',
         'bootstrap-web',
+        'cli',
         'assets-web',
         'audio-web',
         'clock-web',
