@@ -61,7 +61,7 @@ import { createWebRuntime, defineStory } from '@rose/bootstrap-web';
 
 const runtime = createWebRuntime({
   root: document.querySelector('#app')!,
-  story: defineStory({ /* ... */ }),
+  story: defineStory({/* ... */}),
   titleScreen: { heading: '我的作品' },
 });
 void runtime.start();
