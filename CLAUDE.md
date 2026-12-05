@@ -19,6 +19,7 @@ bun run test             # vitest run
 bun run test:coverage    # vitest run --coverage（阈值：语句 90 / 分支 80 / 函数 88 / 行 93）
 bun run test:watch       # vitest watch
 bun run generate:audio   # 重新生成 demo 的占位 WAV 音频
+bun run rose             # @rose/cli：rose check/dev/build/new <dir>，配置文件驱动的游戏生成器
 bun run build:wasm       # 构建 wasm-expr 的 Rust 模块（需要 Rust 工具链，产物已提交）
 bun run hooks:install    # 设置 core.hooksPath 到 .githooks（bun install 会自动执行）
 ```
@@ -51,7 +52,8 @@ apps/demo
 - `plugin-sdk`：宿主无关的契约层，包含端口、Plugin/Service/Command/Hook 类型、存档快照类型与 WASM 桥。
 - `runtime`：无宿主核心，包含编译器、扁平 IR、解释器、插件内核，以及内置的 settings/audio/save/history 插件。
 - `presentation-dom`：唯一负责 DOM 渲染的包，包含舞台、Presenter、输入、默认 UI、主题与 CSS。
-- `bootstrap-web`：唯一的 Web 组装入口。`createWebRuntime()` 会编译剧本、创建适配器与 `DomPresentation`，再调用 `createRuntime()`；它还包装了 `runtime.destroy()`，确保 runtime 销毁后清理表现层。
+- `bootstrap-web`：唯一的 Web 组装入口。`createWebRuntime()` 会编译剧本、创建适配器与 `DomPresentation`，再调用 `createRuntime()`；它还包装了 `runtime.destroy()`，确保 runtime 销毁后清理表现层。`titleScreen` 选项提供配置驱动的标题画面（组件在 `presentation-dom`），并接管首次 `runtime.start()`。
+- `cli`：`rose` 命令行。游戏项目 = `game.json`（rose-game/1 清单）+ `story/scenes/*.json` + `assets/`；CLI 拼装 `StorySource` 后复用 runtime 编译器，通过虚拟模块 + Vite 提供 `check`/`dev`/`build`/`new`。清单属于宿主/工具层，永不进入 `StorySource`。详见 `packages/cli/README.md`。
 - `apps/demo` 不应手动拼装适配器；只使用 `bootstrap-web` 暴露的 `createWebRuntime()` 与 `defineStory()`。
 
 ### 核心数据流
@@ -125,7 +127,7 @@ Bun 使用隔离式 workspace 链接：一个包只能 import 自己 `package.js
 
 ## 测试
 
-- `vitest.config.ts` 定义两个 project：`unit`（Node 环境）与 `dom`（happy-dom 环境）。
+- `vitest.config.ts` 定义两个 project：`unit`（Node 环境，含 `cli`）与 `dom`（happy-dom 环境）。
 - Runtime 的测试 fakes 与 `createTestHarness()` 位于 `packages/runtime/src/testing/index.ts`。
 - 测试按包放置：`packages/<pkg>/test/*.test.ts`；跨包集成测试在 `packages/bootstrap-web/test`。
 - `bun run test:coverage` 使用 v8 覆盖率并强制阈值；`coverage/` 已被 git 忽略。
