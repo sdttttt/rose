@@ -1,0 +1,75 @@
+[
+  { "op": "audio.bgm", "asset": "bgm-journey", "loop": true, "fadeMs": 1200 },
+  { "op": "bg", "asset": "b612", "transition": { "type": "fade", "durationMs": 900 } },
+  { "op": "fade", "to": "clear", "durationMs": 700 },
+  { "op": "say", "speaker": "narrator", "text": "小王子的星球，是一颗编号 B-612 的小行星。" },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "一九〇九年，一位土耳其天文学家在望远镜里第一次看见它。他穿着土耳其服饰作了报告，没有一位大人相信他。"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "后来那位天文学家换上一身欧式礼服重新讲述，这一次，大人们全都接受了。"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "大人就是这个样子。你向他们介绍一位新朋友，他们从不问：他的声音好听吗？他喜欢什么游戏？他们只问：他几岁？他父亲挣多少钱？"
+  },
+  { "op": "say", "speaker": "pilot", "text": "可这些编号和数字，又说明什么呢？" },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "在星星中间，有一颗。在所有星星之中，有一颗，是我的星星。"
+  },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "那颗星球上，有一种可怕的种子——猴面包树的种子。土壤里全是，危险极了。"
+  },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "猴面包树苗小的时候，和玫瑰苗几乎一模一样，你得学会认出它，然后不停地拔。"
+  },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "一旦认错了、耽搁了，它就会长满整个星球，树根把星球刺得千疮百孔。"
+  },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "这是个纪律问题。每天早晨，洗漱完，就得动手清理星球上所有的猴面包树苗。麻烦，但很简单。"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "他还郑重地请我画一张猴面包树的画——他说，那是全书里他唯一认真画的一张，好让孩子们记住这份危险。"
+  },
+  { "op": "say", "speaker": "pilot", "text": "那你的星球上，都有些什么呢？" },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "三座火山，膝盖那么高，两座活的，一座死的。我每星期把它们疏通一遍，连那座死的也不例外。"
+  },
+  { "op": "say", "speaker": "prince", "text": "谁知道呢。说不定哪一天，死火山也会醒过来。" },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "我还养着一朵花。我每天给她浇水，替她罩上玻璃罩，晚上挡住风，及早除掉毛虫……"
+  },
+  { "op": "wait", "ms": 500 },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "说到这里，他沉默了一会儿。风从两座火山之间穿过去。"
+  },
+  { "op": "say", "speaker": "prince", "text": "你知道吗，有一阵子，我一天看了四十三次日落。" },
+  { "op": "say", "speaker": "pilot", "text": "四十三次？" },
+  { "op": "say", "speaker": "prince", "text": "你知道的……人在忧伤的时候，就会喜欢日落。" },
+  { "op": "fade", "to": "cover", "durationMs": 700 },
+  { "op": "jump", "to": "rose" }
+]

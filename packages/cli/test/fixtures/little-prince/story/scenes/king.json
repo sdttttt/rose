@@ -1,0 +1,54 @@
+[
+  { "op": "audio.bgm", "asset": "bgm-journey", "loop": true, "fadeMs": 1200 },
+  { "op": "bg", "asset": "king-planet", "transition": { "type": "fade", "durationMs": 900 } },
+  { "op": "fade", "to": "clear", "durationMs": 700 },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "附近的第一颗星球上，住着一位国王。他穿着紫红色的貂皮袍子，端坐在简朴却威严的宝座上。"
+  },
+  { "op": "say", "speaker": "king", "text": "啊，来了一个臣民！" },
+  { "op": "say", "speaker": "narrator", "text": "对国王来说，世界再小，所有人都是他的臣民。" },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "我困得睁不开眼……国王，未经你的允许，我可以坐下吗？我赶了一路，一直没有休息。"
+  },
+  { "op": "say", "speaker": "king", "text": "我允许。我命令你，坐下。" },
+  { "op": "say", "speaker": "prince", "text": "我可以……打哈欠吗？" },
+  {
+    "op": "say",
+    "speaker": "king",
+    "text": "我命令你打哈欠。我已经很多年没有见过别人打哈欠了。对我来说，哈欠比好奇心还稀罕。"
+  },
+  { "op": "say", "speaker": "prince", "text": "我……我打不出来。刚才明明可以的……" },
+  { "op": "say", "speaker": "king", "text": "哼。那么，我命令你，有时打，有时不打。" },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "这位国王的统治秘诀只有一个：他只命令别人做别人本来就会做的事。所以天下无人违抗他。"
+  },
+  { "op": "say", "speaker": "prince", "text": "我喜欢日落。陪我一起看一次日落吧，我求你了。" },
+  {
+    "op": "say",
+    "speaker": "king",
+    "text": "可以。我命令太阳落山。不过按我的规矩——得等到合适的时候。"
+  },
+  { "op": "say", "speaker": "prince", "text": "合适的时候是什么时候？" },
+  { "op": "say", "speaker": "narrator", "text": "国王翻开一本厚厚的册子，郑重其事地查找起来。" },
+  { "op": "say", "speaker": "king", "text": "嗯……今晚，大约七点四十分。你会看到太阳多么听话。" },
+  {
+    "op": "say",
+    "speaker": "king",
+    "text": "等等，我决定任命你：做我的大使！你可以巡视各个星球，替我考察。"
+  },
+  { "op": "say", "speaker": "prince", "text": "好吧。不过你可别怪我走得太慢。" },
+  { "op": "say", "speaker": "king", "text": "放心，我全体臣民都会支持你。" },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "全体臣民——加起来，大概也就他自己和一只随时待命的耗子。王子忍不住笑了。"
+  },
+  { "op": "fade", "to": "cover", "durationMs": 700 },
+  { "op": "jump", "to": "vain" }
+]

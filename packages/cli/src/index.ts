@@ -1,0 +1,60 @@
+/**
+ * @rose/cli
+ * Configuration-driven game generator for the rose engine.
+ *
+ * A project is a directory with `game.json`, `story/scenes/*.json`, and
+ * optional `assets/`; the CLI loads it, compiles it with the runtime
+ * compiler, and serves or builds a complete playable game — no hand-written
+ * entry code required.
+ */
+
+export {
+  projectError,
+  projectWarning,
+  type ProjectDiagnostic,
+  type ProjectSeverity,
+} from './diagnostic';
+export {
+  isExternalAssetPath,
+  listAssetFiles,
+  scanAssets,
+  type AssetScanResult,
+  type ScannedAssets,
+} from './assets';
+export {
+  validateManifest,
+  type AssetSection,
+  type CharacterManifest,
+  type GameManifest,
+  type ManifestValidation,
+  type TitleScreenManifest,
+} from './manifest';
+export {
+  ASSETS_DIR_NAME,
+  DEFAULT_SCENES_DIR,
+  loadProject,
+  MANIFEST_FILE_NAME,
+  ProjectLoadError,
+  type RoseProject,
+} from './project';
+export { describeStoryPath, formatProjectDiagnostic, formatStoryDiagnostic } from './format';
+export { consoleIo, runCheck, type CheckIo, type CheckSummary } from './check';
+export { checkProjectOrReport } from './run';
+export { runDev, startDevServer, type DevOptions } from './dev';
+export { runBuild, type BuildOptions } from './build';
+export { generatePlaceholderWav, PLACEHOLDER_IMAGE_SVG, type WavOptions } from './media';
+export { runNew, type NewOptions } from './scaffold';
+export { readCliVersion, runCli } from './cli';
+export {
+  createViteConfig,
+  createWorkspaceAliases,
+  renderEntrySource,
+  rosePlugin,
+  ROSE_CONFIG_ID,
+  ROSE_ENTRY_ID,
+  ROSE_STORY_ID,
+  templateDir,
+  toEntryConfig,
+  type RoseEntryConfig,
+  type RoseViteOptions,
+} from './vite-config';

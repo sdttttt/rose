@@ -23,6 +23,7 @@ export default defineConfig({
           include: [
             'packages/plugin-sdk/test/**/*.test.ts',
             'packages/runtime/test/**/*.test.ts',
+            'packages/cli/test/**/*.test.ts',
             'packages/assets-web/test/**/*.test.ts',
             'packages/clock-web/test/**/*.test.ts',
             'packages/storage-web/test/**/*.test.ts',

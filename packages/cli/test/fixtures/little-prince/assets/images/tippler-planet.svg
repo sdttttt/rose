@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1c0c1c"/>
+      <stop offset="0.6" stop-color="#4e1e30"/>
+      <stop offset="1" stop-color="#7e3648"/>
+    </linearGradient>
+    <linearGradient id="planet" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#a85860"/>
+      <stop offset="0.5" stop-color="#7e3848"/>
+      <stop offset="1" stop-color="#401c2c"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1920" height="1080" fill="url(#sky)"/>
+  <g fill="#ffd9c0">
+    <circle cx="300" cy="150" r="1.7" opacity="0.7"/>
+    <circle cx="640" cy="110" r="1.3" opacity="0.45"/>
+    <circle cx="980" cy="190" r="1.9" opacity="0.6"/>
+    <circle cx="1300" cy="100" r="1.5" opacity="0.5"/>
+    <circle cx="1620" cy="200" r="2" opacity="0.7"/>
+    <circle cx="500" cy="290" r="1.2" opacity="0.35"/>
+  </g>
+
+  <ellipse cx="960" cy="1180" rx="1500" ry="550" fill="url(#planet)"/>
+  <ellipse cx="460" cy="1060" rx="160" ry="36" fill="#5e2838" opacity="0.8"/>
+  <ellipse cx="1380" cy="1090" rx="190" ry="42" fill="#5e2838" opacity="0.7"/>
+
+  <g opacity="0.9">
+    <path d="M880 1010 C 872 956, 876 906, 886 866 L 916 866 C 926 906, 930 956, 922 1010 Z" fill="#38141f"/>
+    <rect x="884" y="846" width="34" height="24" rx="8" fill="#38141f"/>
+    <path d="M918 852 C 948 846, 962 862, 956 880 C 952 892, 936 896, 926 890" fill="none" stroke="#38141f" stroke-width="10" stroke-linecap="round"/>
+    <path d="M786 1010 C 794 970, 806 942, 818 928 M 1042 1010 C 1034 976, 1024 952, 1012 936" fill="none" stroke="#38141f" stroke-width="12" stroke-linecap="round" opacity="0.7"/>
+  </g>
+</svg>

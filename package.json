@@ -24,6 +24,7 @@
     "test:watch": "vitest",
     "check": "bun run typecheck && bun run typecheck:core && bun run lint && bun run format:check && bun run test",
     "generate:audio": "bun scripts/generate-audio.ts",
+    "rose": "bun packages/cli/src/bin.ts",
     "build:wasm": "cd packages/wasm-expr/rust && cargo build --release --target wasm32-unknown-unknown && cp target/wasm32-unknown-unknown/release/rose_expr.wasm ../wasm/expr.wasm",
     "hooks:install": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true",
     "prepare": "bun run hooks:install"

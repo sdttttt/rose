@@ -1,0 +1,71 @@
+[
+  { "op": "bg", "asset": "earth-desert", "transition": { "type": "fade", "durationMs": 900 } },
+  { "op": "fade", "to": "clear", "durationMs": 700 },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "王子在地球上走了很久，沙漠、岩石、雪地。路上遇到过一位精明的商人，卖一种解渴丸——每周吞一颗，就再也不用喝水。"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "商人说，这样每周可以省出五十三分钟。我呢，如果真有五十三分钟可以随便支配，我会慢悠悠地，走向一口清泉。"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "在一条铁路边，小王子遇见了扳道工。华丽的列车一辆接一辆呼啸而过，一年比一年快。"
+  },
+  {
+    "op": "say",
+    "speaker": "switchman",
+    "text": "他们坐在里面，不是睡觉，就是打哈欠。忙着追赶，可连自己要追什么，都不知道。"
+  },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "只有孩子们知道自己在找什么。他们为一个布娃娃花费时间，布娃娃就变得很重要。要是有人把布娃娃拿走，他们会哭的……"
+  },
+  { "op": "say", "speaker": "switchman", "text": "他们真有福气。" },
+  { "op": "wait", "ms": 500 },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "夜深了。星星在头顶安静地亮着，沙漠一片冰凉。我和他坐在沙地上说话。"
+  },
+  { "op": "say", "speaker": "prince", "text": "沙漠这么美，是有原因的……" },
+  { "op": "say", "speaker": "pilot", "text": "什么原因？" },
+  { "op": "say", "speaker": "prince", "text": "是因为，在沙漠的某个地方，藏着一口水井……" },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "我忽然明白了。不管是沙漠、房子、星星，还是玫瑰——让它们美丽的，是眼睛看不见的东西。"
+  },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "你的星球上，人们在一座花园里种五千朵玫瑰，却还是找不到自己寻找的东西。可他们想要的东西，一朵玫瑰，或一口井水，就能给他们。"
+  },
+  { "op": "say", "speaker": "pilot", "text": "是啊。眼睛看不清该去找什么。要用心去找。" },
+  { "op": "fade", "to": "cover", "durationMs": 700 },
+  { "op": "bg", "asset": "well", "transition": { "type": "none" } },
+  { "op": "fade", "to": "clear", "durationMs": 700 },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "第二天黄昏，我们真的找到了一口废弃的古井。我们拉动绳子，辘轳吱呀作响，水一点一点被提了上来。"
+  },
+  { "op": "wait", "ms": 500 },
+  {
+    "op": "say",
+    "speaker": "pilot",
+    "text": "这水喝起来，和普通的水不一样。它是走过星空、穿过辘轳和绳子的歌声来的，是给心喝的水。"
+  },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "你看，沙漠之所以美丽，是因为它在某个地方，藏着一口水井……不管是房子、星星还是沙漠，让它们美丽的，都是看不见的东西。"
+  },
+  { "op": "fade", "to": "cover", "durationMs": 700 },
+  { "op": "jump", "to": "farewell" }
+]

@@ -1,0 +1,95 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" width="1920" height="1080">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#070713"/>
+      <stop offset="0.5" stop-color="#17132c"/>
+      <stop offset="1" stop-color="#2a1d3d"/>
+    </linearGradient>
+    <radialGradient id="roseGlow" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ff7fa8" stop-opacity="0.5"/>
+      <stop offset="0.4" stop-color="#b84d7a" stop-opacity="0.18"/>
+      <stop offset="1" stop-color="#b84d7a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#151a2c"/>
+      <stop offset="1" stop-color="#070a12"/>
+    </linearGradient>
+    <linearGradient id="stem" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3d6b58"/>
+      <stop offset="1" stop-color="#1d3a30"/>
+    </linearGradient>
+    <linearGradient id="petal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff8fae"/>
+      <stop offset="0.55" stop-color="#d94f7f"/>
+      <stop offset="1" stop-color="#8e2d58"/>
+    </linearGradient>
+    <linearGradient id="petalLight" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffc2d5"/>
+      <stop offset="1" stop-color="#e86a96"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1920" height="1080" fill="url(#sky)"/>
+  <g fill="#f7f0e2">
+    <circle cx="160" cy="120" r="2" opacity="0.8"/>
+    <circle cx="300" cy="240" r="1.4" opacity="0.5"/>
+    <circle cx="460" cy="90" r="1.7" opacity="0.7"/>
+    <circle cx="620" cy="300" r="1.2" opacity="0.45"/>
+    <circle cx="760" cy="140" r="2.2" opacity="0.85"/>
+    <circle cx="940" cy="70" r="1.5" opacity="0.6"/>
+    <circle cx="1120" cy="190" r="1.8" opacity="0.7"/>
+    <circle cx="1300" cy="100" r="1.3" opacity="0.5"/>
+    <circle cx="1460" cy="260" r="2" opacity="0.8"/>
+    <circle cx="1640" cy="140" r="1.4" opacity="0.55"/>
+    <circle cx="1800" cy="220" r="1.8" opacity="0.7"/>
+    <circle cx="1760" cy="60" r="1.2" opacity="0.45"/>
+    <circle cx="1040" cy="330" r="1.3" opacity="0.4"/>
+  </g>
+  <circle cx="1580" cy="190" r="70" fill="#f9e7b8" opacity="0.88"/>
+  <circle cx="1560" cy="170" r="12" fill="#e5cf94" opacity="0.5"/>
+
+  <path d="M0 820 C 300 760, 560 830, 850 790 C 1140 750, 1400 820, 1920 760 L1920 1080 L0 1080 Z" fill="url(#ground)"/>
+  <ellipse cx="960" cy="720" rx="620" ry="300" fill="url(#roseGlow)"/>
+
+  <g opacity="0.9">
+    <path d="M300 980 C 320 850, 290 760, 320 660" fill="none" stroke="url(#stem)" stroke-width="12" stroke-linecap="round"/>
+    <path d="M320 800 C 260 760, 220 720, 200 660" fill="none" stroke="url(#stem)" stroke-width="10" stroke-linecap="round"/>
+    <path d="M310 870 C 380 830, 420 790, 440 730" fill="none" stroke="url(#stem)" stroke-width="10" stroke-linecap="round"/>
+    <path d="M230 690 C 190 650, 200 600, 240 570 C 270 610, 270 660, 230 690 Z" fill="#2e5a48" opacity="0.8"/>
+    <path d="M420 760 C 470 730, 500 690, 500 650 C 460 670, 430 710, 420 760 Z" fill="#2e5a48" opacity="0.75"/>
+    <g transform="translate(310 600)">
+      <ellipse cx="0" cy="0" rx="62" ry="48" fill="url(#petal)" transform="rotate(-18)"/>
+      <ellipse cx="18" cy="-26" rx="54" ry="42" fill="url(#petalLight)" transform="rotate(14)"/>
+      <ellipse cx="-24" cy="-18" rx="48" ry="38" fill="url(#petal)" transform="rotate(-42)"/>
+      <ellipse cx="42" cy="16" rx="46" ry="34" fill="url(#petal)" transform="rotate(36)"/>
+      <circle cx="0" cy="0" r="22" fill="#5c1f3b"/>
+    </g>
+  </g>
+
+  <g opacity="0.55">
+    <path d="M1520 970 C 1540 840, 1510 740, 1540 650" fill="none" stroke="url(#stem)" stroke-width="10" stroke-linecap="round"/>
+    <path d="M1500 820 C 1560 780, 1590 740, 1600 690" fill="none" stroke="url(#stem)" stroke-width="8" stroke-linecap="round"/>
+    <g transform="translate(1540 620) scale(0.62)">
+      <ellipse cx="0" cy="0" rx="62" ry="48" fill="url(#petal)" transform="rotate(-18)"/>
+      <ellipse cx="18" cy="-26" rx="54" ry="42" fill="url(#petalLight)" transform="rotate(14)"/>
+      <ellipse cx="-24" cy="-18" rx="48" ry="38" fill="url(#petal)" transform="rotate(-42)"/>
+      <circle cx="0" cy="0" r="22" fill="#5c1f3b"/>
+    </g>
+  </g>
+
+  <g opacity="0.35">
+    <path d="M700 1000 C 720 900, 690 820, 720 760" fill="none" stroke="url(#stem)" stroke-width="8" stroke-linecap="round"/>
+    <g transform="translate(720 730) scale(0.45)">
+      <ellipse cx="0" cy="0" rx="62" ry="48" fill="url(#petal)" transform="rotate(-18)"/>
+      <ellipse cx="18" cy="-26" rx="54" ry="42" fill="url(#petalLight)" transform="rotate(14)"/>
+      <circle cx="0" cy="0" r="22" fill="#5c1f3b"/>
+    </g>
+  </g>
+
+  <g fill="#ffd166" opacity="0.55">
+    <circle cx="410" cy="560" r="2"/>
+    <circle cx="1440" cy="500" r="1.6"/>
+    <circle cx="980" cy="420" r="1.4"/>
+    <circle cx="1220" cy="640" r="1.2"/>
+  </g>
+</svg>

@@ -1,0 +1,52 @@
+[
+  { "op": "bg", "asset": "geographer-planet", "transition": { "type": "fade", "durationMs": 900 } },
+  { "op": "fade", "to": "clear", "durationMs": 700 },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "最后一颗访过的星球，比前面几颗加起来还大。一位老先生坐在书桌前，写着一本厚得惊人的书。"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "小王子一出现，老先生从书页里抬起头来，眼睛一亮。"
+  },
+  { "op": "say", "speaker": "geographer", "text": "瞧！来了一位探险家！" },
+  { "op": "say", "speaker": "prince", "text": "你坐在这么大的桌子后面，是在做什么？" },
+  {
+    "op": "say",
+    "speaker": "geographer",
+    "text": "我是地理学家。我记录山川、城市、海洋和沙漠。哪里有海，哪里有山，我知道得一清二楚。"
+  },
+  { "op": "say", "speaker": "prince", "text": "那你的星球上，有海洋吗？" },
+  { "op": "say", "speaker": "geographer", "text": "这我说不上来。" },
+  { "op": "say", "speaker": "prince", "text": "那你的城市呢？你的山呢？" },
+  {
+    "op": "say",
+    "speaker": "geographer",
+    "text": "我也不知道。探险是探险家的事，我从不离开书房。我记录他们的见闻，还要审问、取证。我们的书里，都是最可靠的知识。"
+  },
+  { "op": "say", "speaker": "geographer", "text": "不过我们不记录一样东西——转瞬即逝的东西。" },
+  { "op": "say", "speaker": "prince", "text": "转瞬即逝，是什么意思？" },
+  {
+    "op": "say",
+    "speaker": "geographer",
+    "text": "就是很快就会消失的东西。火山喷发又熄灭，泉水涌出又干涸，这些我们不记。在书上，山永远在，海永远在。"
+  },
+  { "op": "say", "speaker": "prince", "text": "那……花呢？" },
+  { "op": "say", "speaker": "geographer", "text": "花不记。因为花是转瞬即逝的。" },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "转瞬即逝……我的玫瑰，是转瞬即逝的？她只有四根刺，连世界都保护不了！而我，把她一个人留在了星球上！"
+  },
+  { "op": "wait", "ms": 600 },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "这是小王子第一次感到后悔。他重新想了想那朵曾经那么骄傲、那么让他困惑的花，发现自己放不下她。"
+  },
+  { "op": "say", "speaker": "geographer", "text": "别难过。去看看地球吧，那是颗有名望的星球。" },
+  { "op": "fade", "to": "cover", "durationMs": 700 },
+  { "op": "jump", "to": "earth" }
+]

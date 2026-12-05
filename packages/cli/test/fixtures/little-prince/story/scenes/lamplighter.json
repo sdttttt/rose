@@ -1,0 +1,55 @@
+[
+  {
+    "op": "bg",
+    "asset": "lamplighter-planet",
+    "transition": { "type": "fade", "durationMs": 900 }
+  },
+  { "op": "fade", "to": "clear", "durationMs": 700 },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "下一颗星球小得惊人：它一分钟自转一圈。在这里看日落，一分钟的间隔就够了。"
+  },
+  { "op": "say", "speaker": "lamplighter", "text": "早上好。……上次我点的那盏灯，又熄了。" },
+  { "op": "say", "speaker": "prince", "text": "早上好。这是……一盏路灯？" },
+  {
+    "op": "say",
+    "speaker": "lamplighter",
+    "text": "早上好。这是一盏路灯。早上好。……这是我的职业。早上好。……刚才我叫它熄灭，现在我要把它点上。"
+  },
+  { "op": "say", "speaker": "prince", "text": "可它为什么一会儿亮，一会儿又灭呢？" },
+  {
+    "op": "say",
+    "speaker": "lamplighter",
+    "text": "这个星球一年比一年转得快，而命令一直没有变：早上熄灯，晚上点灯。"
+  },
+  {
+    "op": "say",
+    "speaker": "lamplighter",
+    "text": "一分钟自转一圈，我就得一分钟点一次、熄一次，连一秒钟的休息都没有。忠于职守，可真辛苦啊。"
+  },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "你的星球这么小，走几步就能追上一次日落……你想看日落的时候，随时都可以看。"
+  },
+  { "op": "say", "speaker": "lamplighter", "text": "那对我没什么用。我最喜欢的，其实是睡觉。" },
+  { "op": "wait", "ms": 500 },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "我明白了。他也许很荒唐——可他不像国王、爱虚荣的人、商人和酒鬼那样，只想着自己。他心里，想着别的事情。"
+  },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "这是唯一一个……也许可以做我朋友的人。可他的星球实在太小了，一步就能走完，容不下两个人……"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "王子真正的遗憾是：不能留在这个忠于职守的可怜人身边。为了让他每二十四小时多睡一次，他甚至愿意去找一万个替他转圈的提线木偶。"
+  },
+  { "op": "fade", "to": "cover", "durationMs": 700 },
+  { "op": "jump", "to": "geographer" }
+]

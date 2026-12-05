@@ -1,0 +1,113 @@
+[
+  { "op": "audio.bgm", "asset": "bgm-fox", "loop": true, "fadeMs": 1000 },
+  { "op": "bg", "asset": "fox-field", "transition": { "type": "fade", "durationMs": 900 } },
+  { "op": "fade", "to": "clear", "durationMs": 700 },
+  { "op": "say", "speaker": "narrator", "text": "玫瑰园旁边是一片苹果树，树下出现了一只狐狸。" },
+  { "op": "say", "speaker": "fox", "text": "早上好。" },
+  { "op": "say", "speaker": "prince", "text": "早上好。你是谁？你在这里做什么？" },
+  { "op": "say", "speaker": "fox", "text": "我是狐狸。我在生活。" },
+  { "op": "say", "speaker": "prince", "text": "来和我一起玩吧。我现在很难过……" },
+  { "op": "say", "speaker": "fox", "text": "我不能和你一起玩。我还没有被你驯服。" },
+  { "op": "say", "speaker": "prince", "text": "驯服？那是什么意思？" },
+  {
+    "op": "say",
+    "speaker": "fox",
+    "text": "你们这里的人，早就没有这个概念了。驯服的意思，是建立联系。"
+  },
+  {
+    "op": "say",
+    "speaker": "fox",
+    "text": "对我来说，你不过是一个小男孩，和其他成千上万个小男孩没有什么不同。我不需要你，你也不需要我。"
+  },
+  {
+    "op": "say",
+    "speaker": "fox",
+    "text": "对你来说，我不过是一只狐狸，和其他成千上万只狐狸一样。可是，如果你驯服了我，我们就会彼此需要。"
+  },
+  {
+    "op": "say",
+    "speaker": "fox",
+    "text": "对我来说，你就是世界上独一无二的。对你来说，我也是世界上独一无二的。"
+  },
+  { "op": "say", "speaker": "prince", "text": "我好像有点明白了。有一朵花，我相信……她驯服了我。" },
+  { "op": "say", "speaker": "prince", "text": "我愿意。让我来驯服你，好吗？" },
+  {
+    "op": "say",
+    "speaker": "fox",
+    "text": "太好了。我的生活很单调：我捕鸡，人捕我。鸡都一样，人也都一样，我有点厌倦了。"
+  },
+  {
+    "op": "say",
+    "speaker": "fox",
+    "text": "可如果你驯服了我，阳光都会变得不一样。金黄的麦田会让我想起你，连风吹过麦穗的声音，我都会爱上。"
+  },
+  { "op": "say", "speaker": "prince", "text": "那我该怎么做呢？" },
+  {
+    "op": "say",
+    "speaker": "fox",
+    "text": "要有耐心。你先离我远一点，坐在草地上，像那样。我用眼角偷偷看你，你什么也不要说。"
+  },
+  { "op": "say", "speaker": "fox", "text": "语言是误会的根源。然后，你一天一天，坐得离我近一点。" },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "第二天，小王子又来了。第三天也来了。就这样，一天又一天，狐狸熟悉了他的脚步声。"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "分别在即。王子回了一趟那座玫瑰园，回来时，眼里有说不出的温柔。"
+  },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "你们一点也不像我的玫瑰，你们还什么都不是。没有人驯服过你们，你们也没有驯服过任何人。"
+  },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "我的玫瑰，我给她浇水，替她罩上玻璃罩，为她挡风，听她抱怨，也听她吹嘘。因为她是我的玫瑰。"
+  },
+  { "op": "say", "speaker": "narrator", "text": "五百朵玫瑰，一朵也没有反驳他。" },
+  {
+    "op": "say",
+    "speaker": "fox",
+    "text": "再见了。……我要哭了。这要怪你自己。我从来没想让你难过，是你让我驯服你的……"
+  },
+  { "op": "say", "speaker": "prince", "text": "我知道。可是你什么好处都没有得到啊！" },
+  {
+    "op": "say",
+    "speaker": "fox",
+    "text": "我得到了。是麦田的颜色。还有——我送你一份秘密，作为礼物。"
+  },
+  { "op": "wait", "ms": 500 },
+  {
+    "op": "say",
+    "speaker": "fox",
+    "text": "只有用心去看，才能看得真切。本质的东西，眼睛是看不见的。"
+  },
+  {
+    "op": "say",
+    "speaker": "fox",
+    "text": "正是你为你的玫瑰花费的时光，才让你的玫瑰变得如此重要。"
+  },
+  {
+    "op": "say",
+    "speaker": "fox",
+    "text": "人们忘记了这条真理，可你不能忘记。你要永远为你驯服的东西负责。你要为你的玫瑰负责。"
+  },
+  { "op": "say", "speaker": "prince", "text": "我要为我的玫瑰负责……我记住了。" },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "再见了。……原来她是那么重要。而我，那时什么都不懂！"
+  },
+  { "op": "wait", "ms": 400 },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "狐狸回到麦田边。从此以后，风吹过麦穗的时候，它会停下来，听一听，然后轻轻摇一摇尾巴。"
+  },
+  { "op": "fade", "to": "cover", "durationMs": 700 },
+  { "op": "jump", "to": "well" }
+]

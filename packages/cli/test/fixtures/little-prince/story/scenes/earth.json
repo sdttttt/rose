@@ -1,0 +1,83 @@
+[
+  { "op": "audio.bgm", "asset": "bgm-earth", "loop": true, "fadeMs": 1200 },
+  { "op": "bg", "asset": "earth-desert", "transition": { "type": "fade", "durationMs": 900 } },
+  { "op": "fade", "to": "clear", "durationMs": 700 },
+  { "op": "say", "speaker": "narrator", "text": "第七颗星球，就是地球。" },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "地球可不是一颗普通的星球。上面住着大约一百一十一位国王、七千个地理学家、九十万个商人、七百五十万个酒鬼、三亿一千一百万个爱虚荣的人——也就是说，大约二十亿个大人。"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "而在沙漠、岩石和雪地里，人常常会迷路。不知道自己在哪里，也不知道要走向哪里。"
+  },
+  { "op": "wait", "ms": 600 },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "在这片沙漠里，小王子遇到的第一位朋友，是一条金黄色的蛇。"
+  },
+  { "op": "say", "speaker": "snake", "text": "早上好。" },
+  { "op": "say", "speaker": "prince", "text": "早上好。请问，这是哪颗星球？" },
+  { "op": "say", "speaker": "snake", "text": "地球。非洲。欢迎你。" },
+  { "op": "say", "speaker": "prince", "text": "地球上没有人吗？这里是沙漠，因为沙漠里没有人。" },
+  { "op": "say", "speaker": "snake", "text": "在沙漠里，人是孤独的。可是在人群里，人也一样孤独。" },
+  { "op": "wait", "ms": 500 },
+  { "op": "say", "speaker": "prince", "text": "你说的话，像谜语一样。" },
+  {
+    "op": "say",
+    "speaker": "snake",
+    "text": "我这里掌握着古老的秘密。我可以帮你，回到你来的地方。"
+  },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "你是说……我的星球？你想得真周到。可我还有要找的东西：朋友。我想弄明白，花儿为什么会转瞬即逝……"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "蛇没有再多说什么。它盘起身子，像一条细细的金色溪流，滑进了沙子深处。"
+  },
+  { "op": "fade", "to": "cover", "durationMs": 700 },
+  { "op": "bg", "asset": "rose-garden", "transition": { "type": "none" } },
+  { "op": "fade", "to": "clear", "durationMs": 700 },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "王子穿过沙漠、岩石和雪地，走了很久很久。当他终于看见一座花园的时候，他停住了脚步。"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "花园里开满了玫瑰——五百朵玫瑰，全都长得和他的那朵花一模一样。"
+  },
+  { "op": "say", "speaker": "prince", "text": "你们好。" },
+  { "op": "say", "speaker": "narrator", "text": "五百朵玫瑰齐声回答：你好。我们是玫瑰。" },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "你们……全都长得像我的玫瑰。可她曾对我说，全宇宙没有和她一样的花。"
+  },
+  { "op": "wait", "ms": 500 },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "他忽然感到非常非常伤心。原来自己引以为傲的一切，只是一朵普通的玫瑰。"
+  },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "她骗了我。她那么骄傲，其实只是一朵普通的玫瑰。她只有四根微不足道的刺，连这么小的一个世界都保护不了……我竟然以为自己拥有了独一无二的花，其实我只有一朵普通的玫瑰。"
+  },
+  { "op": "wait", "ms": 600 },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "他趴在草地上，哭了。也就在这个时候，他遇见了改变一切的那位朋友。"
+  },
+  { "op": "fade", "to": "cover", "durationMs": 700 },
+  { "op": "jump", "to": "fox" }
+]

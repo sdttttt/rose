@@ -1,0 +1,81 @@
+[
+  { "op": "audio.bgm", "asset": "bgm-desert", "loop": true, "fadeMs": 1200 },
+  { "op": "bg", "asset": "desert-night", "transition": { "type": "fade", "durationMs": 900 } },
+  { "op": "fade", "to": "clear", "durationMs": 700 },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "六岁那年，我在一本讲原始森林的书里，看见一幅惊心动魄的图画：一条蟒蛇，正把一头巨兽整个吞进肚子。"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "我画了自己的第一幅画——一头大象待在蟒蛇肚子里。我拿给大人看，问他们怕不怕。"
+  },
+  { "op": "say", "speaker": "narrator", "text": "他们回答：一顶帽子，有什么好怕的？" },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "我只好又画了一张：蟒蛇肚子里的大象。可大人们劝我，别再画画了，把心思放在地理、历史、算术和语法上。"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "就这样，六岁的我放弃了画家生涯。我学着长大，学会了开飞机。"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "许多年后，因为发动机出了故障，我被迫降在撒哈拉大沙漠里。身边只有一个帮不上忙的同伴，和够喝八天的水。"
+  },
+  { "op": "wait", "ms": 500 },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "第一夜，我睡在远离人烟千里之外的沙地上，比任何一个漂流在海上的水手都要孤独。"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "太阳升起的时候，一个奇怪又轻微的小声音，把我唤醒。"
+  },
+  { "op": "say", "speaker": "prince", "text": "请你……给我画一只羊，好吗？" },
+  { "op": "say", "speaker": "pilot", "text": "什……什么？" },
+  { "op": "say", "speaker": "prince", "text": "给我画一只羊……" },
+  {
+    "op": "say",
+    "speaker": "pilot",
+    "text": "可我只会画开着肚皮和闭着肚皮的蟒蛇啊。你是谁？你怎么会在这片没有人的沙漠里？"
+  },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "我是小王子。我的星球很小，小到只要把椅子挪几步，就能看见日落。"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "他说这话的时候，眼睛里有一层很淡的、像星光一样的忧伤。"
+  },
+  { "op": "say", "speaker": "pilot", "text": "好，我给你画。这儿有一个箱子，你的羊就在里面。" },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "我随手画了一个方方的箱子，因为实在不知道怎么画羊。"
+  },
+  { "op": "say", "speaker": "prince", "text": "不，我要的不是箱子——我要的是箱子里的那只羊。" },
+  { "op": "say", "speaker": "pilot", "text": "你看，羊就睡在箱子深处呢。" },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "正是我想要的！这只羊睡得真沉……你知道的，这正是我要的那只。对了，你得给它画一个嘴罩，不然路上它会把我的花吃掉的。"
+  },
+  { "op": "say", "speaker": "prince", "text": "我的星球上，住着一朵花……" },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "就这样，我知道了另一件重要的事：他的家，在一颗比他本人大不了多少的星星上。"
+  },
+  { "op": "fade", "to": "cover", "durationMs": 700 },
+  { "op": "jump", "to": "b612" }
+]

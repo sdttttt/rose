@@ -1,0 +1,41 @@
+{
+  "format": "rose-game/1",
+  "id": "little-prince",
+  "version": 1,
+  "title": "小王子 · 星之章",
+  "entry": "desert",
+  "characters": {
+    "narrator": { "name": "旁白", "color": "#9fb3c8" },
+    "pilot": { "name": "飞行员", "color": "#e8c07a" },
+    "prince": { "name": "小王子", "color": "#ffd166" },
+    "rose": { "name": "玫瑰", "color": "#ff9ab3" },
+    "fox": { "name": "狐狸", "color": "#f4a261" },
+    "king": { "name": "国王", "color": "#b39ddb" },
+    "vain": { "name": "爱虚荣的人", "color": "#f0a35e" },
+    "tippler": { "name": "酒鬼", "color": "#d97b6c" },
+    "merchant": { "name": "商人", "color": "#7fc8a9" },
+    "lamplighter": { "name": "点灯人", "color": "#9fd3ff" },
+    "geographer": { "name": "地理学家", "color": "#8fd0c6" },
+    "snake": { "name": "蛇", "color": "#9ccc65" },
+    "switchman": { "name": "扳道工", "color": "#ffd180" }
+  },
+  "theme": {
+    "fontFamily": "\"Noto Sans SC\", \"PingFang SC\", \"Heiti SC\", \"Source Han Sans SC\", \"Microsoft YaHei\", sans-serif",
+    "textColor": "#ffffff",
+    "boxBackground": "linear-gradient(to bottom, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.94))",
+    "boxBorderColor": "rgba(255, 255, 255, 0.5)",
+    "accentColor": "#ffd166",
+    "choiceBackground": "linear-gradient(to bottom, rgba(14, 14, 16, 0.92), rgba(0, 0, 0, 0.95))",
+    "choiceHoverBackground": "rgba(255, 255, 255, 0.18)"
+  },
+  "titleScreen": {
+    "eyebrow": "一个关于星星、玫瑰与驯服的短篇",
+    "heading": "小王子",
+    "subtitle": "星 之 章",
+    "description": "在沙漠的夜色里，替一位金发的孩子画一只羊。",
+    "startLabel": "开始旅程",
+    "hint": "点击开始 · 空格或点击推进对话 · 右上角可自动 / 快进 / 菜单"
+  },
+  "expr": "wasm",
+  "storage": { "databaseName": "rose-demo" }
+}

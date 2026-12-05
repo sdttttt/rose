@@ -1,0 +1,58 @@
+[
+  { "op": "audio.bgm", "asset": "bgm-rose", "loop": true, "fadeMs": 1000 },
+  { "op": "bg", "asset": "b612", "transition": { "type": "fade", "durationMs": 900 } },
+  { "op": "fade", "to": "clear", "durationMs": 700 },
+  { "op": "say", "speaker": "narrator", "text": "很快，我就知道了那朵花的故事。" },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "不知从哪里来了一颗种子，在某天早晨发了芽。小王子盯着这株与众不同的嫩苗——还好，不是猴面包树。"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "她精心挑选颜色，慢吞吞地打扮自己，一片一片地调整花瓣的位置，然后，带着清晨的困倦绽放了。"
+  },
+  { "op": "say", "speaker": "rose", "text": "哎……我还没睡醒呢。我的花瓣，是和太阳一起醒来的。" },
+  { "op": "say", "speaker": "prince", "text": "你真美。" },
+  {
+    "op": "say",
+    "speaker": "rose",
+    "text": "那当然。我和太阳同时出生……好了，早餐时间到了，麻烦你给我端点水来。"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "就这样，带着她自恋又多疑的小小天真，他们开始了磕磕绊绊的相处。"
+  },
+  {
+    "op": "say",
+    "speaker": "rose",
+    "text": "我有四根刺。老虎来了也不怕，它有的是爪子，可我有的是刺。"
+  },
+  {
+    "op": "say",
+    "speaker": "rose",
+    "text": "不过我不喜欢风。晚上给我罩上玻璃罩吧，你的星球太冷了，我住不惯。我来的那个地方……"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "她没说完。她来的时候只是一颗种子，根本没见过别的地方。可她偏要摆出见多识广的样子，好让小王子着急。"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "小王子认真地照做，心里却越来越不安。她那些小小的谎言、小小的别扭，让他不知道该怎么办。"
+  },
+  { "op": "say", "speaker": "prince", "text": "……我愿意听。你慢慢说，别急。" },
+  { "op": "say", "speaker": "rose", "text": "谢谢你。有些重要的东西，眼睛是看不见的。" },
+  { "op": "call", "to": "interlude" },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "她其实很喜欢有人听她说话。可惜我那时太年轻，还不懂得怎样去爱她。"
+  },
+  { "op": "fade", "to": "cover", "durationMs": 700 },
+  { "op": "jump", "to": "departure" }
+]

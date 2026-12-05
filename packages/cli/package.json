@@ -1,0 +1,20 @@
+{
+  "name": "@rose/cli",
+  "version": "0.1.0",
+  "private": true,
+  "bin": {
+    "rose": "./src/bin.ts"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@rose/plugin-sdk": "workspace:*",
+    "@rose/runtime": "workspace:*",
+    "vite": "^8.4.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0"
+  }
+}

@@ -1,0 +1,47 @@
+[
+  { "op": "bg", "asset": "merchant-planet", "transition": { "type": "fade", "durationMs": 900 } },
+  { "op": "fade", "to": "clear", "durationMs": 700 },
+  { "op": "say", "speaker": "merchant", "text": "一……二……三……四……五亿零一百万……" },
+  { "op": "say", "speaker": "prince", "text": "你在做什么呀？" },
+  {
+    "op": "say",
+    "speaker": "merchant",
+    "text": "别打扰我！我在数星星。我在做一件极其严肃的事情！"
+  },
+  { "op": "say", "speaker": "prince", "text": "五亿什么？" },
+  { "op": "say", "speaker": "merchant", "text": "五亿零一百万颗小星星。它们全都是我的。" },
+  { "op": "say", "speaker": "prince", "text": "星星属于你？那你的星星编号是多少？你的家在哪儿？" },
+  {
+    "op": "say",
+    "speaker": "merchant",
+    "text": "小家伙，没有编号的事，一律别问我。星星归我，因为我是第一个想到占有它们的人。"
+  },
+  { "op": "say", "speaker": "prince", "text": "想到占有，就能占有吗？" },
+  {
+    "op": "say",
+    "speaker": "merchant",
+    "text": "当然。它们以前没人占有，因为想到的人不多。我是个认真的人，我管这个叫管理。"
+  },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "他说自己拥有一朵世上绝无仅有的三瓣花，后来在旅行中弄丢了；还拥有几座山，常年忙着上山清扫山顶。"
+  },
+  { "op": "say", "speaker": "prince", "text": "拥有星星，你能拿它们做什么呢？" },
+  {
+    "op": "say",
+    "speaker": "merchant",
+    "text": "什么也不做。我把它们的数目写在一张纸上，然后放进抽屉，上锁。"
+  },
+  {
+    "op": "say",
+    "speaker": "prince",
+    "text": "我拥有一朵花，我每天给她浇水。我拥有三座火山，我每周疏通它们——连死的那座也不放过。我的花和火山，都对它们自己有用。"
+  },
+  { "op": "say", "speaker": "prince", "text": "可你对你的星星，一点用处都没有……" },
+  { "op": "wait", "ms": 500 },
+  { "op": "say", "speaker": "narrator", "text": "商人张了张嘴，却什么也没说出来。王子继续赶路。" },
+  { "op": "say", "speaker": "prince", "text": "大人们真是奇怪得离谱。" },
+  { "op": "fade", "to": "cover", "durationMs": 700 },
+  { "op": "jump", "to": "lamplighter" }
+]

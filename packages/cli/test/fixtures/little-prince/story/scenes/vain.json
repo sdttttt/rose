@@ -1,0 +1,35 @@
+[
+  { "op": "bg", "asset": "vain-planet", "transition": { "type": "fade", "durationMs": 900 } },
+  { "op": "fade", "to": "clear", "durationMs": 700 },
+  { "op": "say", "speaker": "vain", "text": "啊！一位崇拜者，来看我了！" },
+  { "op": "say", "speaker": "narrator", "text": "在爱虚荣的人眼里，其他所有人，都是他的崇拜者。" },
+  { "op": "say", "speaker": "prince", "text": "早上好。你戴的这顶帽子……真有趣。" },
+  {
+    "op": "say",
+    "speaker": "vain",
+    "text": "这是致意用的。有人在欢呼的时候，我就举起来回应。可惜，这颗星球上从来没有人来。"
+  },
+  { "op": "say", "speaker": "prince", "text": "是吗？" },
+  { "op": "say", "speaker": "vain", "text": "请你拍拍手。" },
+  { "op": "wait", "ms": 400 },
+  { "op": "audio.se", "asset": "se-choice", "volume": 0.5 },
+  { "op": "say", "speaker": "narrator", "text": "王子拍了拍手。爱虚荣的人举起帽子，谦逊地致意。" },
+  { "op": "say", "speaker": "vain", "text": "怎么样？你崇拜我吗？" },
+  { "op": "say", "speaker": "prince", "text": "崇拜……是什么意思？" },
+  {
+    "op": "say",
+    "speaker": "vain",
+    "text": "崇拜我，就是承认我是这个星球上最英俊、最讲究穿着、最富有、最聪明的人。"
+  },
+  { "op": "say", "speaker": "prince", "text": "可是这个星球上，只有你一个人呀！" },
+  { "op": "say", "speaker": "vain", "text": "请你依然帮我个忙。请崇拜我，崇拜我吧！" },
+  { "op": "say", "speaker": "narrator", "text": "王子耸了耸肩。" },
+  { "op": "say", "speaker": "prince", "text": "大人们真是奇怪。" },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "他离开了。爱虚荣的人举着帽子，还在等下一阵不存在的掌声。"
+  },
+  { "op": "fade", "to": "cover", "durationMs": 700 },
+  { "op": "jump", "to": "tippler" }
+]

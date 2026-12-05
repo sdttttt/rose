@@ -1,0 +1,55 @@
+# @rose/cli
+
+`rose` — 通过配置文件生成完整可玩游戏的 CLI。一个"游戏项目"就是一个目录：
+
+```text
+my-game/
+  game.json            # 项目清单（rose-game/1）：标题、角色、主题、标题画面、资源
+  story/scenes/*.json  # 场景：每份文件是一个 SourceCommand 数组（与 demo 场景同格式）
+  assets/images/…      # 背景等图片素材
+  assets/audio/…       # BGM / SE 音频素材
+```
+
+不需要手写任何入口代码：CLI 读取清单与场景、在内存里生成页面入口（虚拟模块）、
+复用 `@rose/bootstrap-web` 与 `@rose/presentation-dom` 组装运行时，并直接产出可部署的
+静态站点。
+
+## 命令
+
+```bash
+rose check <dir>                  # 校验项目：清单、场景、资源存在性、剧本编译
+rose dev <dir> [--port N]         # 开发服务器（清单/场景/素材变更自动整页刷新）
+rose build <dir> [--out-dir DIR]  # 构建静态站点，默认输出 <dir>/dist
+rose new <dir> [--title TITLE]    # 在空目录创建脚手架（含占位背景与音频，零素材起步）
+```
+
+`<dir>` 缺省为当前目录。在仓库内可通过根目录脚本运行：`bun run rose -- check <dir>`。
+
+## game.json（rose-game/1）
+
+| 字段                       | 说明                                                                          |
+| -------------------------- | ----------------------------------------------------------------------------- |
+| `id` / `version` / `title` | 故事标识与标题；`id` 同时决定默认存档数据库名                                 |
+| `entry`                    | 入口场景 id（即场景文件名去 `.json`）                                         |
+| `design`                   | 舞台设计分辨率，缺省 1920×1080                                                |
+| `characters`               | 角色（`say` 的 `speaker` 必须已声明）                                         |
+| `variables`                | 初始故事变量                                                                  |
+| `assets`                   | 显式资源清单，路径相对 `assets/` 目录；**缺省时自动扫描** `images/`、`audio/` |
+| `theme`                    | 主题 token 覆盖（`ThemeTokens` 键值）                                         |
+| `titleScreen`              | 标题画面文案；`false` 表示跳过标题直接开始                                    |
+| `expr`                     | `"wasm"` 使用内置 Rust 表达式引擎（失败回退 JS），默认 `"js"`                 |
+| `storage`                  | `databaseName` 覆盖存档数据库名（默认 `rose-<id>`）                           |
+| `story.scenesDir`          | 场景目录，默认 `story/scenes`                                                 |
+
+场景文件支持两种形态：`SourceCommand[]` 数组，或 `{ "title": "场景名", "commands": [...] }`。
+场景 id 取自文件名（`^[A-Za-z0-9][A-Za-z0-9_-]*$`）。
+
+## 实现要点
+
+- 清单（rose-game/1）只属于宿主/工具层，由 CLI 拼装为 `StorySource` 后交给
+  `@rose/runtime` 的编译器；编译层与 IR 不感知清单存在。
+- `rose check` / `rose dev` / `rose build` 共用同一装载与编译管线，错误统一输出
+  （文件 · 命令序号 · op · 字段路径）。
+- 生成产物与源码消费方式与仓库一致：Vite alias 直接指向各包 `src/`，
+  `wasm/expr.wasm` 通过 `@rose/wasm-expr` 的导出注入。
+- 存档兼容性由故事 `fingerprint` 保证；自动扫描的资源清单按键名排序，指纹稳定。
