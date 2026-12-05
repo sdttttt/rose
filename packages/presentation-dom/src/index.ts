@@ -13,4 +13,5 @@ export * from './stage/layout';
 export * from './stage/layers';
 export * from './stage/stage';
 export * from './theme';
+export * from './title-screen';
 export * from './plugins/default-ui/plugin';
