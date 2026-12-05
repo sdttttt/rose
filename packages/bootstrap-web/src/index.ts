@@ -20,12 +20,16 @@ import { SettingsServiceToken } from '@rose/plugin-sdk';
 import { createRuntime, compileStory, type CompiledStory, type StoryInput } from '@rose/runtime';
 import type { ExprEngine, Runtime } from '@rose/runtime';
 import {
+  applyTheme,
   createDefaultUiPlugin,
+  createTitleScreen,
   DomPresentation,
   InputControlToken,
   LayerServiceToken,
   type PresentationPreferences,
   type ThemeTokens,
+  type TitleScreenHandle,
+  type TitleScreenSpec,
 } from '@rose/presentation-dom';
 import { WebClock } from '@rose/clock-web';
 import { WebEnv } from '@rose/env-web';
@@ -37,6 +41,11 @@ export interface CreateWebRuntimeOptions {
   root: HTMLElement;
   story: StoryInput;
   theme?: Partial<ThemeTokens>;
+  /**
+   * Renders a configuration-driven title screen and owns the first
+   * `start()` call. `false` or omitted keeps the host in charge of starting.
+   */
+  titleScreen?: TitleScreenSpec | false;
   storage?: StorageAdapter;
   audio?: AudioBackend;
   clock?: Clock;
@@ -125,12 +134,36 @@ export function createWebRuntime(options: CreateWebRuntimeOptions): Runtime {
     logger: options.logger ?? consoleLogger,
   });
 
+  // The title screen mounts above the stage and owns the first start().
+  // It is created after createRuntime so the closure sees the final runtime.
+  let titleScreen: TitleScreenHandle | undefined;
+  if (options.titleScreen) {
+    const handle = createTitleScreen(options.titleScreen, {
+      onStart: () => {
+        if (!runtime) return;
+        handle.hide();
+        handle.clearError();
+        void runtime.start().catch((error: unknown) => {
+          console.error(error);
+          handle.show();
+          handle.showError(
+            error instanceof Error ? `启动失败：${error.message}` : '启动失败，请查看控制台。',
+          );
+        });
+      },
+    });
+    titleScreen = handle;
+    applyTheme(handle.element, options.theme);
+    options.root.appendChild(handle.element);
+  }
+
   // Always tear down the DOM presentation, even if runtime teardown fails.
   const originalDestroy = runtime.destroy.bind(runtime);
   runtime.destroy = async (): Promise<void> => {
     try {
       await originalDestroy();
     } finally {
+      titleScreen?.dispose();
       presentation.dispose();
     }
   };
@@ -149,7 +182,7 @@ export type {
   ExprEngine,
   Runtime,
 } from '@rose/runtime';
-export type { ThemeTokens, PresentationPreferences } from '@rose/presentation-dom';
+export type { ThemeTokens, PresentationPreferences, TitleScreenSpec } from '@rose/presentation-dom';
 export type { Plugin, Logger, SaveService } from '@rose/plugin-sdk';
 
 export { SaveServiceToken, SettingsServiceToken, HistoryServiceToken } from '@rose/plugin-sdk';
