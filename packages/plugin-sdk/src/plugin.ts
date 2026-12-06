@@ -47,12 +47,38 @@ export interface RuntimeStoryInfo {
   fingerprint: string;
 }
 
+/** Short human-readable description of the current pending work. */
+export interface DebugPendingSummary {
+  kind: 'say' | 'choice' | 'wait';
+  summary: string;
+}
+
+/**
+ * Lightweight read-only view of the interpreter for debugging tools.
+ *
+ * Unlike `capture()`, `inspect()` never throws before the story starts and
+ * does not collect stage, audio, or plugin data. All fields are copies, so
+ * callers cannot mutate interpreter state through a snapshot.
+ */
+export interface DebugSnapshot {
+  status: RuntimeStatus;
+  /** Null before the story starts. */
+  sceneId: string | null;
+  /** Index into the scene's instruction array; -1 before the story starts. */
+  pc: number;
+  callStack: Array<{ sceneId: string; pc: number }>;
+  vars: Record<string, JsonValue>;
+  pending: DebugPendingSummary | null;
+}
+
 /** The narrow runtime API available to plugins and UI. */
 export interface RuntimeFacade {
   start(sceneId?: string): Promise<void>;
   stop(): Promise<void>;
   capture(): SaveRecordV1;
   restore(record: SaveRecordV1): Promise<void>;
+  /** Read-only execution snapshot for debugging tools; never throws. */
+  inspect(): DebugSnapshot;
   setModes(modes: Partial<RuntimeModes>): void;
   readonly status: RuntimeStatus;
   readonly story: RuntimeStoryInfo;
