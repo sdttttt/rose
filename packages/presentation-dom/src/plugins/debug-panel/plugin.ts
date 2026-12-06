@@ -10,8 +10,15 @@
  */
 
 import '../../styles/debug.css';
-import type { Plugin, PluginContext, RuntimeModes } from '@rose/plugin-sdk';
-import { SaveServiceToken } from '@rose/plugin-sdk';
+import type {
+  DebugBreakpoint,
+  DebugSnapshot,
+  JsonValue,
+  Plugin,
+  PluginContext,
+  RuntimeModes,
+} from '@rose/plugin-sdk';
+import { DebugServiceToken, SaveServiceToken } from '@rose/plugin-sdk';
 import { clear, on } from '../../dom/dom';
 import {
   appendLogEntry,
@@ -50,11 +57,39 @@ const LOGGED_EVENTS: readonly string[] = [
   'save:before',
   'save:after',
   'settings:change',
+  'debug:paused',
+  'debug:vars',
   'runtime:destroy',
 ];
 
 const DEFAULT_LOG_LIMIT = 200;
 const PAYLOAD_PREVIEW_LENGTH = 240;
+
+/** Parses `scene#label` input from the jump field. */
+function parseLabelSpec(spec: string): { sceneId: string; label: string } | null {
+  const hashIndex = spec.indexOf('#');
+  if (hashIndex <= 0 || hashIndex === spec.length - 1) return null;
+  const sceneId = spec.slice(0, hashIndex).trim();
+  const label = spec.slice(hashIndex + 1).trim();
+  if (sceneId.length === 0 || label.length === 0) return null;
+  return { sceneId, label };
+}
+
+/** Parses `scene#label` or `scene@pc` input from the breakpoint field. */
+function parseBreakpointSpec(spec: string): DebugBreakpoint | null {
+  const labelSpec = parseLabelSpec(spec);
+  if (labelSpec) return labelSpec;
+  const atIndex = spec.indexOf('@');
+  if (atIndex <= 0 || atIndex === spec.length - 1) return null;
+  const sceneId = spec.slice(0, atIndex).trim();
+  const pc = Number(spec.slice(atIndex + 1).trim());
+  if (sceneId.length === 0 || !Number.isInteger(pc) || pc < 0) return null;
+  return { sceneId, pc };
+}
+
+function failureNote(error: unknown): string {
+  return `失败：${error instanceof Error ? error.message : String(error)}`;
+}
 
 export function createDebugPanelPlugin(options: DebugPanelOptions): Plugin {
   return {
@@ -65,6 +100,7 @@ export function createDebugPanelPlugin(options: DebugPanelOptions): Plugin {
       const slotName = options.slotName ?? 'debug';
       const logLimit = options.logLimit ?? DEFAULT_LOG_LIMIT;
       const save = context.services.tryGet(SaveServiceToken);
+      const debug = context.services.tryGet(DebugServiceToken);
 
       const shell: DebugPanelShell = createPanelShell();
       mount.appendChild(shell.handle);
@@ -78,6 +114,8 @@ export function createDebugPanelPlugin(options: DebugPanelOptions): Plugin {
 
       let activeTab: DebugTabKey = 'state';
       let modes: RuntimeModes = { auto: false, skip: false };
+      let paused = false;
+      let breakpoints: DebugBreakpoint[] = [];
       let note = '';
 
       const renderActiveTab = (): void => {
@@ -98,6 +136,86 @@ export function createDebugPanelPlugin(options: DebugPanelOptions): Plugin {
             modes,
             saveReady: Boolean(save),
             note,
+            debug: debug
+              ? {
+                  paused,
+                  breakpoints,
+                  onResume: () => {
+                    debug.resume();
+                    note = '已继续。';
+                    renderActiveTab();
+                  },
+                  onStep: () => {
+                    try {
+                      debug.step();
+                      note = '已单步。';
+                    } catch (error) {
+                      note = failureNote(error);
+                    }
+                    renderActiveTab();
+                  },
+                  onJump: (spec) => {
+                    const parsed = parseLabelSpec(spec);
+                    if (!parsed) {
+                      note = '跳转格式应为 场景#标签。';
+                      renderActiveTab();
+                      return;
+                    }
+                    try {
+                      debug.jumpToLabel(parsed.sceneId, parsed.label);
+                      note = `已跳转到 ${spec}。`;
+                    } catch (error) {
+                      note = failureNote(error);
+                    }
+                    renderActiveTab();
+                  },
+                  onAddBreakpoint: (spec) => {
+                    const parsed = parseBreakpointSpec(spec);
+                    if (!parsed) {
+                      note = '断点格式应为 场景#标签 或 场景@pc。';
+                      renderActiveTab();
+                      return;
+                    }
+                    try {
+                      const next = [...breakpoints, parsed];
+                      debug.setBreakpoints(next);
+                      breakpoints = next;
+                      note = `已添加断点 ${spec}。`;
+                    } catch (error) {
+                      note = failureNote(error);
+                    }
+                    renderActiveTab();
+                  },
+                  onRemoveBreakpoint: (index) => {
+                    try {
+                      const next = breakpoints.filter((_, position) => position !== index);
+                      debug.setBreakpoints(next);
+                      breakpoints = next;
+                      note = '已删除断点。';
+                    } catch (error) {
+                      note = failureNote(error);
+                    }
+                    renderActiveTab();
+                  },
+                  onSetVar: (name, rawValue) => {
+                    let value: JsonValue;
+                    try {
+                      value = JSON.parse(rawValue) as JsonValue;
+                    } catch {
+                      note = '变量值需要是合法 JSON。';
+                      renderActiveTab();
+                      return;
+                    }
+                    try {
+                      debug.setVar(name, value);
+                      note = `已写入 ${name}。`;
+                    } catch (error) {
+                      note = failureNote(error);
+                    }
+                    renderActiveTab();
+                  },
+                }
+              : null,
             onToggleAuto: () => context.runtime.setModes({ auto: !modes.auto, skip: false }),
             onToggleSkip: () => context.runtime.setModes({ skip: !modes.skip, auto: false }),
             onSave: () => {
@@ -176,6 +294,15 @@ export function createDebugPanelPlugin(options: DebugPanelOptions): Plugin {
             } else if (event === 'mode:change') {
               renderActiveTab();
             }
+          }),
+        );
+      }
+
+      if (debug) {
+        context.track(
+          debug.subscribe((snapshot: DebugSnapshot) => {
+            paused = snapshot.paused;
+            if (activeTab === 'state' || activeTab === 'controls') renderActiveTab();
           }),
         );
       }

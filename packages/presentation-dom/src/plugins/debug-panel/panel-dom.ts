@@ -7,7 +7,12 @@
  * input router never treats panel interaction as "advance dialogue".
  */
 
-import type { DebugSnapshot, RuntimeModes, RuntimeStoryInfo } from '@rose/plugin-sdk';
+import type {
+  DebugBreakpoint,
+  DebugSnapshot,
+  RuntimeModes,
+  RuntimeStoryInfo,
+} from '@rose/plugin-sdk';
 import { el } from '../../dom/dom';
 
 export type DebugTabKey = 'state' | 'log' | 'controls';
@@ -118,7 +123,11 @@ export function renderStatusTab(
   const head = el('div', { className: 'lp-dbg-section-head' });
   const badge = el('span', { className: 'lp-dbg-badge', text: snapshot.status });
   if (snapshot.status === 'error') badge.classList.add('is-error');
-  head.append(badge, controlButton('刷新', onRefresh));
+  head.appendChild(badge);
+  if (snapshot.paused) {
+    head.appendChild(el('span', { className: 'lp-dbg-badge is-paused', text: '已暂停' }));
+  }
+  head.appendChild(controlButton('刷新', onRefresh));
   root.appendChild(head);
 
   const storySection = createSection('故事');
@@ -203,11 +212,28 @@ export function appendLogEntry(
   return entry;
 }
 
+export interface DebugControlsSpec {
+  /** True while the run is held at a breakpoint; enables continue/step. */
+  paused: boolean;
+  breakpoints: DebugBreakpoint[];
+  onResume(): void;
+  onStep(): void;
+  /** `spec` is `scene#label` text from the jump input. */
+  onJump(spec: string): void;
+  /** `spec` is `scene#label` text from the breakpoint input. */
+  onAddBreakpoint(spec: string): void;
+  onRemoveBreakpoint(index: number): void;
+  /** `rawValue` is unparsed JSON text from the value input. */
+  onSetVar(name: string, rawValue: string): void;
+}
+
 export interface ControlsTabSpec {
   modes: RuntimeModes;
   /** False hides save/load actions (no save service registered). */
   saveReady: boolean;
   note: string;
+  /** Null hides the debug-service sections (no debug plugin registered). */
+  debug: DebugControlsSpec | null;
   onToggleAuto(): void;
   onToggleSkip(): void;
   onSave(): void;
@@ -216,7 +242,21 @@ export interface ControlsTabSpec {
   onStop(): void;
 }
 
-/** Builds the controls tab: modes, debug-slot save/load, and run control. */
+function textInput(placeholder: string): HTMLInputElement {
+  return el('input', {
+    className: 'lp-dbg-input',
+    attrs: { type: 'text', placeholder, 'aria-label': placeholder },
+    dataset: { lpUi: 'true' },
+  });
+}
+
+function breakpointLabel(point: DebugBreakpoint): string {
+  return point.label !== undefined
+    ? `${point.sceneId}#${point.label}`
+    : `${point.sceneId}@${point.pc}`;
+}
+
+/** Builds the controls tab: modes, debug service tools, saves, run control. */
 export function renderControlsTab(spec: ControlsTabSpec): HTMLElement {
   const root = el('div', { className: 'lp-dbg-controls' });
 
@@ -228,6 +268,87 @@ export function renderControlsTab(spec: ControlsTabSpec): HTMLElement {
   );
   modeSection.appendChild(modeRow);
   root.appendChild(modeSection);
+
+  const debug = spec.debug;
+  if (debug) {
+    const stepSection = createSection('调试执行');
+    const stepRow = el('div', { className: 'lp-dbg-control-row', dataset: { lpUi: 'true' } });
+    stepRow.append(
+      controlButton('继续', debug.onResume, false, !debug.paused),
+      controlButton('单步', debug.onStep, false, !debug.paused),
+    );
+    stepSection.append(
+      stepRow,
+      el('div', {
+        className: 'lp-dbg-empty',
+        text: debug.paused ? '运行已暂停于断点。' : '命中断点后可继续或单步。',
+      }),
+    );
+    root.appendChild(stepSection);
+
+    const jumpSection = createSection('跳转');
+    const jumpInput = textInput('场景#标签');
+    const jumpRow = el('div', { className: 'lp-dbg-input-row', dataset: { lpUi: 'true' } });
+    jumpRow.append(
+      jumpInput,
+      controlButton('跳转', () => {
+        const value = jumpInput.value.trim();
+        if (value.length === 0) return;
+        debug.onJump(value);
+      }),
+    );
+    jumpSection.append(
+      jumpRow,
+      el('div', { className: 'lp-dbg-empty', text: '跳过后画面可能与剧情不同步。' }),
+    );
+    root.appendChild(jumpSection);
+
+    const breakpointSection = createSection('断点');
+    const breakpointInput = textInput('场景#标签 或 场景@pc');
+    const breakpointRow = el('div', {
+      className: 'lp-dbg-input-row',
+      dataset: { lpUi: 'true' },
+    });
+    breakpointRow.append(
+      breakpointInput,
+      controlButton('添加', () => {
+        const value = breakpointInput.value.trim();
+        if (value.length === 0) return;
+        debug.onAddBreakpoint(value);
+        breakpointInput.value = '';
+      }),
+    );
+    breakpointSection.appendChild(breakpointRow);
+    if (debug.breakpoints.length > 0) {
+      const list = el('div', { className: 'lp-dbg-bp-list', dataset: { lpUi: 'true' } });
+      debug.breakpoints.forEach((point, index) => {
+        const row = el('div', { className: 'lp-dbg-bp-row' });
+        row.append(
+          el('span', { className: 'lp-dbg-bp-text', text: breakpointLabel(point) }),
+          controlButton('删除', () => debug.onRemoveBreakpoint(index)),
+        );
+        list.appendChild(row);
+      });
+      breakpointSection.appendChild(list);
+    }
+    root.appendChild(breakpointSection);
+
+    const varSection = createSection('变量');
+    const varNameInput = textInput('变量名');
+    const varValueInput = textInput('JSON 值');
+    const varRow = el('div', { className: 'lp-dbg-input-row', dataset: { lpUi: 'true' } });
+    varRow.append(
+      varNameInput,
+      varValueInput,
+      controlButton('写入', () => {
+        const name = varNameInput.value.trim();
+        if (name.length === 0) return;
+        debug.onSetVar(name, varValueInput.value.trim());
+      }),
+    );
+    varSection.appendChild(varRow);
+    root.appendChild(varSection);
+  }
 
   const saveSection = createSection('调试存档');
   const saveRow = el('div', { className: 'lp-dbg-control-row', dataset: { lpUi: 'true' } });

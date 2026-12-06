@@ -7,7 +7,10 @@
 
 import { describe, expect, it } from 'vitest';
 import type {
+  DebugBreakpoint,
+  DebugService,
   DebugSnapshot,
+  JsonValue,
   PluginContext,
   RuntimeFacade,
   RuntimeModes,
@@ -18,7 +21,7 @@ import type {
   SaveSlotInfo,
   ServiceRegistry,
 } from '@rose/plugin-sdk';
-import { SaveServiceToken } from '@rose/plugin-sdk';
+import { DebugServiceToken, SaveServiceToken } from '@rose/plugin-sdk';
 import { createDebugPanelPlugin } from '../src/plugins/debug-panel/plugin';
 
 class FakeHooks {
@@ -119,9 +122,57 @@ class FakeRuntimeFacade implements RuntimeFacade {
   }
 }
 
+class FakeDebugService implements DebugService {
+  snapshot: DebugSnapshot = createSnapshot();
+  readonly subscribers: Array<(snapshot: DebugSnapshot) => void> = [];
+  readonly setBreakpointsCalls: DebugBreakpoint[][] = [];
+  readonly jumpCalls: Array<{ sceneId: string; label: string }> = [];
+  readonly setVarCalls: Array<{ name: string; value: JsonValue }> = [];
+  stepCalls = 0;
+  resumeCalls = 0;
+
+  inspect(): DebugSnapshot {
+    return this.snapshot;
+  }
+
+  jumpToLabel(sceneId: string, label: string): void {
+    this.jumpCalls.push({ sceneId, label });
+  }
+
+  setVar(name: string, value: JsonValue): void {
+    this.setVarCalls.push({ name, value });
+  }
+
+  step(): void {
+    this.stepCalls += 1;
+  }
+
+  resume(): void {
+    this.resumeCalls += 1;
+  }
+
+  setBreakpoints(points: DebugBreakpoint[]): void {
+    this.setBreakpointsCalls.push([...points]);
+  }
+
+  subscribe(callback: (snapshot: DebugSnapshot) => void): () => void {
+    this.subscribers.push(callback);
+    return () => {
+      const index = this.subscribers.indexOf(callback);
+      if (index >= 0) this.subscribers.splice(index, 1);
+    };
+  }
+
+  /** Pushes the current fake snapshot to all subscribers. */
+  emit(): void {
+    for (const callback of [...this.subscribers]) callback(this.snapshot);
+  }
+}
+
 function createSnapshot(overrides: Partial<DebugSnapshot> = {}): DebugSnapshot {
   return {
     status: 'waiting',
+    paused: false,
     sceneId: 'main',
     pc: 2,
     callStack: [{ sceneId: 'root', pc: 4 }],
@@ -136,6 +187,7 @@ interface PanelSetup {
   hooks: FakeHooks;
   runtime: FakeRuntimeFacade;
   save: FakeSaveService | null;
+  debug: FakeDebugService | null;
   tracked: Array<() => void>;
   handle: HTMLButtonElement;
   panel: HTMLElement;
@@ -143,7 +195,12 @@ interface PanelSetup {
 }
 
 function setupPanel(
-  options: { slotName?: string; logLimit?: number; withSave?: boolean } = {},
+  options: {
+    slotName?: string;
+    logLimit?: number;
+    withSave?: boolean;
+    withDebug?: boolean;
+  } = {},
 ): PanelSetup {
   const root = document.createElement('div');
   document.body.appendChild(root);
@@ -151,13 +208,18 @@ function setupPanel(
   const hooks = new FakeHooks();
   const runtime = new FakeRuntimeFacade();
   const save = options.withSave === false ? null : new FakeSaveService();
+  const debug = options.withDebug === false ? null : new FakeDebugService();
   const tracked: Array<() => void> = [];
   const services: ServiceRegistry = {
     provide: () => () => {},
     get: (token) => {
       throw new Error(`Missing service: ${token.name}`);
     },
-    tryGet: (token) => (token.key === SaveServiceToken.key ? (save ?? undefined) : undefined),
+    tryGet: (token) => {
+      if (token.key === SaveServiceToken.key) return save ?? undefined;
+      if (token.key === DebugServiceToken.key) return debug ?? undefined;
+      return undefined;
+    },
   };
 
   // The panel only uses runtime, hooks, services, and track from the context;
@@ -183,7 +245,7 @@ function setupPanel(
   const content = root.querySelector<HTMLElement>('.lp-dbg-content');
   if (!handle || !panel || !content) throw new Error('Panel shell was not mounted.');
 
-  return { root, hooks, runtime, save, tracked, handle, panel, content };
+  return { root, hooks, runtime, save, debug, tracked, handle, panel, content };
 }
 
 /** Clicks the first button in `scope` whose label matches. */
@@ -386,4 +448,135 @@ describe('debug panel plugin', () => {
     expect(entries.length).toBe(2);
     expect(entries[1]?.textContent).toContain('other');
   });
+
+  it('marks the paused state in the state tab', () => {
+    const { runtime, debug, handle, content } = setupPanel();
+    handle.click();
+    debug?.emit();
+    expect(content.querySelector('.lp-dbg-badge.is-paused')).toBeNull();
+
+    // The state tab renders the facade snapshot; the paused flag comes from
+    // the debug subscription.
+    runtime.snapshot = createSnapshot({ paused: true });
+    debug!.snapshot = runtime.snapshot;
+    debug?.emit();
+    const badge = content.querySelector<HTMLElement>('.lp-dbg-badge.is-paused');
+    expect(badge?.textContent).toBe('已暂停');
+  });
+
+  it('enables continue and step only while paused', () => {
+    const { debug, handle, panel } = setupPanel();
+    handle.click();
+    openTab(panel, 'controls');
+    expect(findButton(panel, '继续')?.disabled).toBe(true);
+    expect(findButton(panel, '单步')?.disabled).toBe(true);
+
+    debug!.snapshot = createSnapshot({ paused: true });
+    debug?.emit();
+    expect(findButton(panel, '继续')?.disabled).toBe(false);
+    expect(findButton(panel, '单步')?.disabled).toBe(false);
+    expect(panel.textContent).toContain('运行已暂停于断点。');
+
+    clickButton(panel, '单步');
+    clickButton(panel, '继续');
+    expect(debug?.stepCalls).toBe(1);
+    expect(debug?.resumeCalls).toBe(1);
+  });
+
+  it('adds and removes breakpoints through the debug service', () => {
+    const { debug, handle, panel } = setupPanel();
+    handle.click();
+    openTab(panel, 'controls');
+
+    // Input order: [0] jump, [1] breakpoint, [2] var name, [3] var value.
+    const breakpointInput = panel.querySelectorAll<HTMLInputElement>('.lp-dbg-input')[1];
+    breakpointInput.value = 'other#entry';
+    clickButton(panel, '添加');
+
+    expect(debug?.setBreakpointsCalls.at(-1)).toEqual([{ sceneId: 'other', label: 'entry' }]);
+    expect(panel.textContent).toContain('other#entry');
+
+    // Instruction-index breakpoints work for label-less stories. Every add
+    // re-renders the tab, so the input must be re-queried.
+    const breakpointInput2 = panel.querySelectorAll<HTMLInputElement>('.lp-dbg-input')[1];
+    breakpointInput2.value = 'desert@6';
+    clickButton(panel, '添加');
+    expect(debug?.setBreakpointsCalls.at(-1)).toEqual([
+      { sceneId: 'other', label: 'entry' },
+      { sceneId: 'desert', pc: 6 },
+    ]);
+    expect(panel.textContent).toContain('desert@6');
+
+    clickButton(panel, '删除');
+    expect(debug?.setBreakpointsCalls.at(-1)).toEqual([{ sceneId: 'desert', pc: 6 }]);
+
+    clickButton(panel, '删除');
+    expect(debug?.setBreakpointsCalls.at(-1)).toEqual([]);
+    expect(panel.textContent).not.toContain('desert@6');
+  });
+
+  it('rejects malformed scene specs with a note', () => {
+    const { debug, handle, panel } = setupPanel();
+    handle.click();
+    openTab(panel, 'controls');
+
+    const jumpInput = panel.querySelectorAll<HTMLInputElement>('.lp-dbg-input')[0];
+    jumpInput.value = 'nolabel';
+    clickButton(panel, '跳转');
+
+    expect(debug?.jumpCalls.length).toBe(0);
+    expect(panel.textContent).toContain('跳转格式应为 场景#标签。');
+  });
+
+  it('jumps through the debug service', () => {
+    const { debug, handle, panel } = setupPanel();
+    handle.click();
+    openTab(panel, 'controls');
+
+    const jumpInput = panel.querySelectorAll<HTMLInputElement>('.lp-dbg-input')[0];
+    jumpInput.value = 'other#entry';
+    clickButton(panel, '跳转');
+
+    expect(debug?.jumpCalls).toEqual([{ sceneId: 'other', label: 'entry' }]);
+    expect(panel.textContent).toContain('已跳转到 other#entry');
+  });
+
+  it('writes variables with JSON values', () => {
+    const { debug, handle, panel } = setupPanel();
+    handle.click();
+    openTab(panel, 'controls');
+
+    // Input order: [0] jump, [1] breakpoint, [2] var name, [3] var value.
+    // Every action re-renders the tab, so inputs must be re-queried after
+    // each click.
+    let inputs = panel.querySelectorAll<HTMLInputElement>('.lp-dbg-input');
+    inputs[2].value = 'stars';
+    inputs[3].value = '3';
+    clickButton(panel, '写入');
+    expect(debug?.setVarCalls).toEqual([{ name: 'stars', value: 3 }]);
+
+    inputs = panel.querySelectorAll<HTMLInputElement>('.lp-dbg-input');
+    inputs[2].value = 'stars';
+    inputs[3].value = 'not json';
+    clickButton(panel, '写入');
+    expect(debug?.setVarCalls.length).toBe(1);
+    expect(panel.textContent).toContain('变量值需要是合法 JSON。');
+  });
+
+  it('hides debug sections without the debug service', () => {
+    const { handle, panel } = setupPanel({ withDebug: false });
+    handle.click();
+    openTab(panel, 'controls');
+
+    expect(panel.textContent).not.toContain('断点');
+    expect(panel.textContent).not.toContain('跳转');
+    expect(panel.textContent).not.toContain('单步');
+  });
 });
+
+/** Finds a button by label within the panel. */
+function findButton(panel: HTMLElement, label: string): HTMLButtonElement | undefined {
+  return [...panel.querySelectorAll<HTMLButtonElement>('button')].find(
+    (button) => button.textContent === label,
+  );
+}
