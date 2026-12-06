@@ -8,7 +8,8 @@
   ],
   "exports": {
     ".": "./src/index.ts",
-    "./style.css": "./src/styles/runtime.css"
+    "./style.css": "./src/styles/runtime.css",
+    "./debug": "./src/plugins/debug-panel/plugin.ts"
   },
   "dependencies": {
     "@rose/plugin-sdk": "workspace:*"

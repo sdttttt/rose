@@ -1,0 +1,233 @@
+/* Debug panel (development only). Loaded with the `./debug` subpath module. */
+
+.lp-dbg-handle {
+  position: fixed;
+  top: 12px;
+  right: 12px;
+  z-index: 2147483000;
+  padding: 4px 12px;
+  font: 600 12px/1.5 var(--lp-font, sans-serif);
+  color: var(--lp-text-color, #fff);
+  background: rgba(18, 18, 26, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.lp-dbg-handle:hover {
+  background: rgba(18, 18, 26, 0.95);
+}
+
+.lp-dbg-panel {
+  position: fixed;
+  top: 52px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 2147483000;
+  display: flex;
+  flex-direction: column;
+  width: 360px;
+  color: #d8dbe4;
+  background: rgba(16, 16, 22, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 10px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55);
+  font-family: var(--lp-font, sans-serif);
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: left;
+}
+
+/* The panel sets display:flex, which would beat the UA's [hidden] rule. */
+.lp-dbg-panel[hidden] {
+  display: none;
+}
+
+.lp-dbg-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.lp-dbg-title {
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.lp-dbg-tabs {
+  display: flex;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.lp-dbg-tab {
+  flex: 1;
+  padding: 6px 0;
+  font: inherit;
+  color: #9aa0ae;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+
+.lp-dbg-tab:hover {
+  color: #d8dbe4;
+}
+
+.lp-dbg-tab.is-active {
+  color: var(--lp-accent, #ffd166);
+  border-bottom-color: var(--lp-accent, #ffd166);
+}
+
+.lp-dbg-content {
+  flex: 1;
+  overflow: auto;
+  padding: 10px 12px;
+  user-select: text;
+}
+
+.lp-dbg-section {
+  margin-bottom: 12px;
+}
+
+.lp-dbg-section-title {
+  margin-bottom: 4px;
+  color: #838998;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.lp-dbg-section-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.lp-dbg-badge {
+  padding: 1px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #d8dbe4;
+  background: rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+}
+
+.lp-dbg-badge.is-error {
+  color: #ffb4b4;
+  background: rgba(255, 82, 82, 0.3);
+}
+
+.lp-dbg-kv {
+  display: flex;
+  gap: 8px;
+  padding: 2px 0;
+  align-items: baseline;
+}
+
+.lp-dbg-key {
+  flex: 0 0 92px;
+  color: #9aa0ae;
+}
+
+.lp-dbg-val {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  word-break: break-all;
+  white-space: pre-wrap;
+}
+
+.lp-dbg-stack {
+  padding: 2px 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  color: #b9bdc9;
+}
+
+.lp-dbg-empty {
+  color: #838998;
+}
+
+.lp-dbg-log {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+}
+
+.lp-dbg-log-entry {
+  display: flex;
+  gap: 8px;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.lp-dbg-log-entry:nth-child(odd) {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.lp-dbg-log-event {
+  flex: 0 0 118px;
+  color: #8ab4ff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lp-dbg-log-payload {
+  flex: 1;
+  min-width: 0;
+  color: #b9bdc9;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lp-dbg-controls {
+  display: flex;
+  flex-direction: column;
+}
+
+.lp-dbg-control-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lp-dbg-button {
+  padding: 4px 12px;
+  font: inherit;
+  color: #d8dbe4;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.lp-dbg-button:hover {
+  background: rgba(255, 255, 255, 0.18);
+}
+
+.lp-dbg-button.is-active {
+  color: var(--lp-accent, #ffd166);
+  border-color: var(--lp-accent, #ffd166);
+}
+
+.lp-dbg-button[disabled] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.lp-dbg-note {
+  min-height: 18px;
+  margin-top: 8px;
+  color: #9aa0ae;
+  font-size: 11px;
+}
