@@ -8,7 +8,12 @@
 
 import '@rose/presentation-dom/style.css';
 import './demo.css';
-import { createWebRuntime, createWasmExprEngine, type ExprEngine } from '@rose/bootstrap-web';
+import {
+  createWebRuntime,
+  createWasmExprEngine,
+  type ExprEngine,
+  type Plugin,
+} from '@rose/bootstrap-web';
 import wasmExprUrl from '@rose/wasm-expr/wasm/expr.wasm?url';
 import { story } from './story';
 import { demoTheme } from './theme';
@@ -16,6 +21,13 @@ import { demoTheme } from './theme';
 async function main(): Promise<void> {
   const root = document.querySelector<HTMLDivElement>('#app');
   if (!root) throw new Error('Missing #app element.');
+
+  const plugins: Plugin[] = [];
+  if (import.meta.env.DEV) {
+    // Dev-only debug panel; the dynamic import lets production builds drop it.
+    const { createDebugPanelPlugin } = await import('@rose/presentation-dom/debug');
+    plugins.push(createDebugPanelPlugin({ mount: root }));
+  }
 
   let exprEngine: ExprEngine | undefined;
   try {
@@ -31,6 +43,7 @@ async function main(): Promise<void> {
     theme: demoTheme,
     databaseName: 'rose-demo',
     exprEngine,
+    plugins,
   });
 
   function make<K extends keyof HTMLElementTagNameMap>(
