@@ -24,8 +24,13 @@ async function main(): Promise<void> {
 
   const plugins: Plugin[] = [];
   if (import.meta.env.DEV) {
-    // Dev-only debug panel; the dynamic import lets production builds drop it.
-    const { createDebugPanelPlugin } = await import('@rose/presentation-dom/debug');
+    // Dev-only debug panel and debug service; the subpath dynamic imports
+    // let production builds drop both.
+    const [{ createDebugPanelPlugin }, { createDebugPlugin }] = await Promise.all([
+      import('@rose/presentation-dom/debug'),
+      import('@rose/bootstrap-web/debug'),
+    ]);
+    plugins.push(createDebugPlugin());
     plugins.push(createDebugPanelPlugin({ mount: root }));
   }
 
