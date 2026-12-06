@@ -12,6 +12,8 @@ import {
   nullLogger,
   type CancellationToken,
   type CommandHandler,
+  type DebugPendingSummary,
+  type DebugSnapshot,
   type DialogueLine,
   type ExecutionSnapshot,
   type JsonValue,
@@ -63,6 +65,26 @@ function createExecutionState(story: CompiledStory, sceneId: string): ExecutionS
 
 function builtinPlugins(): Plugin[] {
   return [createSettingsPlugin(), createAudioPlugin(), createSavePlugin(), createHistoryPlugin()];
+}
+
+/** Builds the human-readable pending summary used by `inspect()`. */
+function debugPendingSummary(pending: Pending | null): DebugPendingSummary | null {
+  if (!pending) return null;
+  if (pending.kind === 'say') {
+    const speaker = pending.line.speakerName ?? pending.line.speakerId;
+    return {
+      kind: 'say',
+      summary: speaker ? `${speaker}: ${pending.line.text}` : pending.line.text,
+    };
+  }
+  if (pending.kind === 'choice') {
+    const options = pending.options.map((option) => option.text).join(' / ');
+    return {
+      kind: 'choice',
+      summary: pending.prompt ? `${pending.prompt} [${options}]` : `[${options}]`,
+    };
+  }
+  return { kind: 'wait', summary: `${pending.remainingMs}ms remaining` };
 }
 
 /** Default runtime implementation. Created through `createRuntime()`. */
@@ -209,6 +231,29 @@ export class Runtime implements RuntimeFacade {
       stage: this.ports.stage.capture(),
       audio: this.ports.audio.capture(),
       ...(Object.keys(pluginData).length === 0 ? {} : { pluginData }),
+    };
+  }
+
+  /** Read-only execution snapshot for debugging tools; never throws. */
+  inspect(): DebugSnapshot {
+    const state = this.state;
+    if (!state) {
+      return {
+        status: this.currentStatus,
+        sceneId: null,
+        pc: -1,
+        callStack: [],
+        vars: {},
+        pending: null,
+      };
+    }
+    return {
+      status: this.currentStatus,
+      sceneId: state.sceneId,
+      pc: state.pc,
+      callStack: state.callStack.map((entry) => ({ ...entry })),
+      vars: cloneJson(state.vars),
+      pending: debugPendingSummary(state.pending),
     };
   }
 
