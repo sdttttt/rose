@@ -6,6 +6,8 @@
  */
 
 import type { GameSettings, HistoryEntry, SaveSlotInfo } from './state';
+import type { JsonValue } from './json';
+import type { DebugSnapshot } from './plugin';
 
 export interface ServiceToken<T> {
   readonly key: symbol;
@@ -50,3 +52,39 @@ export interface HistoryService {
 export const SaveServiceToken = createServiceToken<SaveService>('save');
 export const SettingsServiceToken = createServiceToken<SettingsService>('settings');
 export const HistoryServiceToken = createServiceToken<HistoryService>('history');
+
+/** A pause point for the debug gate; resolved against compiled labels. */
+export interface DebugBreakpoint {
+  sceneId: string;
+  /** Label in the scene; resolved to its instruction index. */
+  label?: string;
+  /** Direct instruction index; used when `label` is omitted. */
+  pc?: number;
+}
+
+/**
+ * Debug control surface provided by the optional `debug` plugin.
+ *
+ * All mutating calls throw `RuntimeError` when there is no active run or the
+ * requested scene/label does not exist. `jumpToLabel` follows story jump
+ * semantics (cross-scene jumps clear the call stack) but discards pending
+ * work, so the stage may not match the story state afterwards.
+ */
+export interface DebugService {
+  /** Same data as `RuntimeFacade.inspect()`. */
+  inspect(): DebugSnapshot;
+  /** Jumps the current run to a label in a scene. */
+  jumpToLabel(sceneId: string, label: string): void;
+  /** Writes one story variable and notifies subscribers. */
+  setVar(name: string, value: JsonValue): void;
+  /** Executes exactly one instruction from a paused state; throws otherwise. */
+  step(): void;
+  /** Continues a run paused at a breakpoint. */
+  resume(): void;
+  /** Replaces the breakpoint set; labels are resolved immediately. */
+  setBreakpoints(points: DebugBreakpoint[]): void;
+  /** Notified on pauses, resumes, jumps, and variable writes. */
+  subscribe(callback: (snapshot: DebugSnapshot) => void): () => void;
+}
+
+export const DebugServiceToken = createServiceToken<DebugService>('debug');

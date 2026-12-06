@@ -62,6 +62,8 @@ export interface DebugPendingSummary {
  */
 export interface DebugSnapshot {
   status: RuntimeStatus;
+  /** True while execution is held by the debug gate (breakpoint or step). */
+  paused: boolean;
   /** Null before the story starts. */
   sceneId: string | null;
   /** Index into the scene's instruction array; -1 before the story starts. */
