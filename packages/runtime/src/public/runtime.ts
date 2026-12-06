@@ -12,6 +12,7 @@ import {
   nullLogger,
   type CancellationToken,
   type CommandHandler,
+  type DebugBreakpoint,
   type DebugPendingSummary,
   type DebugSnapshot,
   type DialogueLine,
@@ -30,6 +31,8 @@ import {
 } from '@rose/plugin-sdk';
 import { CancellationSource } from '../engine/cancellation';
 import type { ExecutionState, Pending } from '../engine/state';
+import { attachDebugChannel } from '../kernel/debug-channel';
+import { ExecutionGate, type GatePoint } from '../kernel/debug-gate';
 import { PluginHost } from '../kernel/plugin-host';
 import { compileStory } from '../script/compile';
 import type { CompiledStory, ResolvedTarget, StoryInput } from '../script/ir';
@@ -102,6 +105,9 @@ export class Runtime implements RuntimeFacade {
   private modes: RuntimeModes = { auto: false, skip: false };
   private currentStatus: RuntimeStatus = 'idle';
   private destroyed = false;
+  /** Created lazily by the debug plugin; checked once per run-loop step. */
+  private gate: ExecutionGate | null = null;
+  private readonly debugSubscribers = new Set<(snapshot: DebugSnapshot) => void>();
   /** Resolves when plugin setup finishes; rejects if a plugin fails to set up. */
   readonly ready: Promise<void>;
 
@@ -137,6 +143,17 @@ export class Runtime implements RuntimeFacade {
       plugins,
       logger: this.logger,
       ...(options.extraServices === undefined ? {} : { extraServices: options.extraServices }),
+    });
+
+    // Publish the debug side-channel before plugin setup starts, so the
+    // optional debug plugin can find it during `setup(context)`.
+    attachDebugChannel(this, {
+      jumpToLabel: (sceneId, label) => this.debugJumpToLabel(sceneId, label),
+      setVar: (name, value) => this.debugSetVar(name, value),
+      step: () => this.debugStep(),
+      resume: () => this.debugResume(),
+      setBreakpoints: (points) => this.debugSetBreakpoints(points),
+      subscribe: (callback) => this.debugSubscribe(callback),
     });
 
     this.ready = this.pluginHost
@@ -180,6 +197,7 @@ export class Runtime implements RuntimeFacade {
 
     this.state = createExecutionState(this.compiled, scene);
     this.modes = { auto: false, skip: false };
+    this.gate?.reset();
     this.ports.presenter.setModes(this.modes);
     this.currentStatus = 'running';
     this.pluginHost.hooks.emit('story:start', { sceneId: scene, restore: false });
@@ -208,6 +226,7 @@ export class Runtime implements RuntimeFacade {
     this.ports.stage.dispose();
     this.destroyed = true;
     this.currentStatus = 'destroyed';
+    this.debugSubscribers.clear();
   }
 
   setModes(patch: Partial<RuntimeModes>): void {
@@ -236,10 +255,12 @@ export class Runtime implements RuntimeFacade {
 
   /** Read-only execution snapshot for debugging tools; never throws. */
   inspect(): DebugSnapshot {
+    const paused = this.gate?.isPaused() ?? false;
     const state = this.state;
     if (!state) {
       return {
         status: this.currentStatus,
+        paused,
         sceneId: null,
         pc: -1,
         callStack: [],
@@ -249,11 +270,116 @@ export class Runtime implements RuntimeFacade {
     }
     return {
       status: this.currentStatus,
+      paused,
       sceneId: state.sceneId,
       pc: state.pc,
       callStack: state.callStack.map((entry) => ({ ...entry })),
       vars: cloneJson(state.vars),
       pending: debugPendingSummary(state.pending),
+    };
+  }
+
+  // --- Debug channel implementation; reached through the internal
+  // --- side-channel (kernel/debug-channel), not through public API.
+
+  private notifyDebugSubscribers(): void {
+    if (this.debugSubscribers.size === 0) return;
+    const snapshot = this.inspect();
+    for (const subscriber of [...this.debugSubscribers]) subscriber(snapshot);
+  }
+
+  /** Resolves breakpoint labels/pcs against the compiled story. */
+  private resolveBreakpoints(points: DebugBreakpoint[]): GatePoint[] {
+    return points.map((point) => {
+      const scene = this.compiled.scenes[point.sceneId];
+      if (!scene) {
+        throw new RuntimeError('E_UNKNOWN_SCENE', `Unknown scene: ${point.sceneId}`);
+      }
+      if (point.label !== undefined) {
+        const pc = scene.labels[point.label];
+        if (pc === undefined) {
+          throw new RuntimeError(
+            'E_UNKNOWN_LABEL',
+            `Unknown label: ${point.sceneId}#${point.label}`,
+          );
+        }
+        return { sceneId: point.sceneId, pc };
+      }
+      if (point.pc === undefined || point.pc < 0 || point.pc > scene.instructions.length) {
+        throw new RuntimeError('E_DEBUG_BREAKPOINT', 'Breakpoint needs a label or an in-range pc.');
+      }
+      return { sceneId: point.sceneId, pc: point.pc };
+    });
+  }
+
+  private ensureGate(): ExecutionGate {
+    if (!this.gate) {
+      this.gate = new ExecutionGate({
+        onPaused: (point) => {
+          this.pluginHost.hooks.emit('debug:paused', { ...point });
+          this.notifyDebugSubscribers();
+        },
+      });
+    }
+    return this.gate;
+  }
+
+  private debugJumpToLabel(sceneId: string, label: string): void {
+    const scene = this.compiled.scenes[sceneId];
+    if (!scene) {
+      throw new RuntimeError('E_UNKNOWN_SCENE', `Unknown scene: ${sceneId}`);
+    }
+    const pc = scene.labels[label];
+    if (pc === undefined) {
+      throw new RuntimeError('E_UNKNOWN_LABEL', `Unknown label: ${sceneId}#${label}`);
+    }
+    if (!this.state) {
+      throw new RuntimeError('E_NOT_STARTED', 'Cannot jump before the story starts.');
+    }
+    // Debug jumps discard pending work; the presenter settles it against the
+    // new pc when the player next interacts.
+    this.state.pending = null;
+    this.gotoTarget({ scene: sceneId, pc });
+    this.notifyDebugSubscribers();
+  }
+
+  private debugSetVar(name: string, value: JsonValue): void {
+    if (!this.state) {
+      throw new RuntimeError('E_NOT_STARTED', 'Cannot set variables before the story starts.');
+    }
+    if (name.length === 0) {
+      throw new RuntimeError('E_DEBUG_VAR', 'Variable name must not be empty.');
+    }
+    this.state.vars[name] = cloneJson(value);
+    this.pluginHost.hooks.emit('debug:vars', { name, value: cloneJson(value) });
+    this.notifyDebugSubscribers();
+  }
+
+  private debugStep(): void {
+    if (!this.gate?.isPaused()) {
+      throw new RuntimeError(
+        'E_DEBUG_NOT_PAUSED',
+        'Cannot step: the run is not paused at a breakpoint.',
+      );
+    }
+    this.gate.stepOnce();
+  }
+
+  private debugResume(): void {
+    this.gate?.resume();
+    this.notifyDebugSubscribers();
+  }
+
+  private debugSetBreakpoints(points: DebugBreakpoint[]): void {
+    const resolved = this.resolveBreakpoints(points);
+    this.ensureGate().setBreakpoints(resolved);
+    this.notifyDebugSubscribers();
+  }
+
+  private debugSubscribe(callback: (snapshot: DebugSnapshot) => void): () => void {
+    this.debugSubscribers.add(callback);
+    return () => {
+      this.debugSubscribers.delete(callback);
     };
   }
 
@@ -321,6 +447,7 @@ export class Runtime implements RuntimeFacade {
     const source = this.source;
     this.source = null;
     source?.cancel('stop');
+    this.gate?.reset();
     this.ports.presenter.cancel();
     this.ports.audio.stopVoice();
     this.ports.audio.stopSe();
@@ -350,6 +477,11 @@ export class Runtime implements RuntimeFacade {
         if (this.state.pending) {
           await this.settlePending(token);
           continue;
+        }
+        if (this.gate) {
+          const point: GatePoint = { sceneId: this.state.sceneId, pc: this.state.pc };
+          await this.gate.awaitAllowance(point, token);
+          if (token.aborted) break;
         }
         await this.executeNext(token);
         steps += 1;

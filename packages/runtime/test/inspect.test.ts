@@ -10,6 +10,7 @@ describe('Runtime.inspect', () => {
 
     expect(harness.runtime.inspect()).toEqual({
       status: 'idle',
+      paused: false,
       sceneId: null,
       pc: -1,
       callStack: [],
@@ -32,6 +33,7 @@ describe('Runtime.inspect', () => {
 
     expect(harness.runtime.inspect()).toEqual({
       status: 'waiting',
+      paused: false,
       sceneId: 'main',
       pc: 1,
       callStack: [],
