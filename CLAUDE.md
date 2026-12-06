@@ -92,6 +92,7 @@ CompiledStory（扁平指令、label -> pc、已解析目标、指纹）
 
 - 插件通过 `createRuntime({ plugins })` 或 `createWebRuntime({ plugins })` 静态注册。
 - 内置插件顺序：settings 10、audio 20、save 30、history 40；默认 UI 是 order 90，位于 `presentation-dom`。
+- 可选调试设施：`createDebugPlugin()`（id `debug`，order 50，非默认开启）经内部 side-channel 暴露 `DebugServiceToken`（断点/单步/继续、jumpToLabel、setVar、快照订阅）；`DebugService` 契约在 `plugin-sdk`，闸门与通道是 `runtime` 内部模块。开发期面板在 `presentation-dom` 的 `./debug` 子路径、经 `bootstrap-web` 的 `./debug` 子路径动态加载，宿主应在 `import.meta.env.DEV` 分支中引入二者，保证生产构建不含调试代码。
 - `PluginContext` 提供 `host` 端口、按插件命名空间隔离的 `storage`、command/hook/service 注册表，以及用于统一注销的 `track()`。
 - `collectSaveData()` / `restoreSaveData()` 负责把插件状态存入 `SaveRecordV1.pluginData`。
 - `bootstrap-web` 通过 `extraServices` 注入 `LayerServiceToken` 与 `InputControlToken`；DOM 相关的 UI 服务应保留在 `presentation-dom`。
@@ -139,5 +140,5 @@ Bun 使用隔离式 workspace 链接：一个包只能 import 自己 `package.js
 
 - `storage-mygo`（bbolt）尚未实现。
 - WASM：`wasm-expr` 提供基于 Rust（`packages/wasm-expr/rust`）的表达式求值引擎，经自定义 JSON ABI（`rose_alloc`/`rose_free`/`rose_eval`）与 `wasm-web` 桥接入，`createRuntime({ exprEngine })` 注入、失败回退 JS。基准结论：微型表达式求值 WASM 全面慢于 JS（边界序列化开销主导），WASM 只适合重计算场景。`wasm/expr.wasm` 产物已提交，无需 Rust 工具链即可使用。
-- V1 明确不包含：文本内联标记、调试面板、热重载、外部插件动态加载、Canvas/WebGL 特效、存档缩略图、自制 DSL。
+- V1 明确不包含：文本内联标记、热重载、外部插件动态加载、Canvas/WebGL 特效、存档缩略图、自制 DSL。（开发期调试面板与 `DebugService` 已随 2026-12 的调试设施落地，仅显式启用时打包。）
 - Demo 剧本与资源位于 `apps/demo/src/story` 与 `apps/demo/public/assets`。
