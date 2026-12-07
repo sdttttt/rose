@@ -79,10 +79,10 @@
   -webkit-user-drag: none;
 }
 
-/* Dialogue scrim and typewriter text. The band spans the stage bottom with a
-   fixed height so the gradient never breathes with line count; content is
-   anchored to the bottom edge. Longer texts overflow above the faded top,
-   where the 110px top padding acts as an in-band buffer first. */
+/* Dialogue scrim and typewriter text. The band spans the stage bottom and
+   content is anchored to its top edge, so the nameplate and the first text
+   line sit at fixed positions. The band stays at 36% for up to three lines
+   and only grows upward when a longer text would otherwise be cut off. */
 .lp-dialogue {
   position: absolute;
   right: 0;
@@ -90,8 +90,8 @@
   left: 0;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  height: 36%;
+  justify-content: flex-start;
+  min-height: 36%;
   padding: 110px 7% 44px;
   background: var(
     --lp-box-bg,
