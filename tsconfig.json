@@ -8,7 +8,9 @@
   },
   "include": [
     "packages/*/src/**/*.ts",
+    "packages/*/src/**/*.tsx",
     "apps/demo/src/**/*.ts",
+    "apps/demo/src/**/*.tsx",
     "apps/demo/src/**/*.d.ts",
     "apps/demo/vite.config.ts",
     "vitest.config.ts"

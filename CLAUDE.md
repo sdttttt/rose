@@ -113,6 +113,7 @@ CompiledStory（扁平指令、label -> pc、已解析目标、指纹）
 - Web 动画统一使用 `Clock.requestFrame` 驱动的 JS 补间；不要引入 WAAPI 或 CSS animation。
 - V1 音频只使用 `HTMLMediaElement`，不要引入 Web Audio API。
 - 剧本/用户文本一律使用 `textContent`，禁止 `innerHTML`。
+- 界面结构可用 TSX 编写：文件头加 `@jsxImportSource` pragma 指向包内零依赖 runtime（`presentation-dom/src/dom/jsx-runtime`），无框架、无 diff，JSX 只负责构建结构；字符串子节点只会成为文本节点，`innerHTML` 禁令由构造保证。打字机/补间等热路径继续直接操作节点，不引入 React/Solid 等框架。
 - 舞台使用固定 1920×1080 设计坐标系，缩放由 `env-web` + `presentation-dom` 计算。
 - 交互元素必须带 `data-lp-ui`，否则 `InputRouter` 会把点击当成“推进对话”。
 - UI 样式使用 `lp-` 前缀与 CSS 变量隔离；为兼容 WebView，避免使用 `@layer`。

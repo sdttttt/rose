@@ -1,13 +1,16 @@
+/** @jsxImportSource ../../dom */
+
 /**
  * Default UI plugin (order 90).
  *
  * Adds the quick bar, the save/settings/history modal, and toast messages.
  * It only talks to the runtime through services, commands, and hooks.
+ * DOM structure is built with the in-repo JSX runtime — no framework.
  */
 
 import type { GameSettings, Plugin, RuntimeModes, SaveSlotInfo } from '@rose/plugin-sdk';
 import { HistoryServiceToken, SaveServiceToken, SettingsServiceToken } from '@rose/plugin-sdk';
-import { clear, el } from '../../dom/dom';
+import { clear } from '../../dom/dom';
 import { InputControlToken } from '../../input/service';
 import { LayerServiceToken } from '../../stage/layers';
 
@@ -27,14 +30,11 @@ function formatTime(timestamp: number): string {
 
 /** Buttons must be marked as UI so clicks do not advance the story. */
 function button(label: string, className: string, onClick: () => void): HTMLButtonElement {
-  const element = el('button', {
-    className,
-    text: label,
-    attrs: { type: 'button' },
-    dataset: { lpUi: 'true' },
-  });
-  element.addEventListener('click', onClick);
-  return element;
+  return (
+    <button class={className} type="button" data-lp-ui="true" onClick={onClick}>
+      {label}
+    </button>
+  ) as HTMLButtonElement;
 }
 
 export function createDefaultUiPlugin(): Plugin {
@@ -56,11 +56,7 @@ export function createDefaultUiPlugin(): Plugin {
       let renderToken = 0;
 
       // Quick bar: auto, skip, and menu. It appears when the story starts.
-      const quickbar = el('div', {
-        className: 'lp-quickbar',
-        dataset: { lpUi: 'true' },
-      });
-      quickbar.hidden = true;
+      const quickbar = <div class="lp-quickbar" data-lp-ui="true" hidden />;
       const autoButton = button('自动', 'lp-quick-button', () => {
         context.runtime.setModes({ auto: !modes.auto, skip: false });
       });
@@ -73,12 +69,12 @@ export function createDefaultUiPlugin(): Plugin {
       quickbar.append(autoButton, skipButton, menuButton);
       uiLayer.appendChild(quickbar);
 
-      const toasts = el('div', { className: 'lp-toasts', dataset: { lpUi: 'true' } });
+      const toasts = <div class="lp-toasts" data-lp-ui="true" />;
       uiLayer.appendChild(toasts);
 
       /** Shows a short-lived message at the top of the stage. */
       const toast = (message: string): void => {
-        const node = el('div', { className: 'lp-toast', text: message });
+        const node = <div class="lp-toast">{message}</div>;
         toasts.appendChild(node);
         const timer = clock.setTimeout(() => {
           timers.delete(timer);
@@ -95,24 +91,25 @@ export function createDefaultUiPlugin(): Plugin {
         skipButton.setAttribute('aria-pressed', String(modes.skip));
       };
 
-      const backdrop = el('div', {
-        className: 'lp-modal-backdrop',
-        dataset: { lpUi: 'true' },
-      });
-      backdrop.hidden = true;
+      const backdrop = <div class="lp-modal-backdrop" data-lp-ui="true" hidden />;
 
-      const modal = el('div', {
-        className: 'lp-modal',
-        attrs: { role: 'dialog', 'aria-modal': 'true', 'aria-label': '游戏菜单' },
-        dataset: { lpUi: 'true' },
-      });
-      const header = el('div', { className: 'lp-modal-header' });
-      const title = el('h2', { className: 'lp-modal-title', text: '菜单' });
-      const closeButton = button('×', 'lp-icon-button', () => closeModal());
-      closeButton.setAttribute('aria-label', '关闭');
-      header.append(title, closeButton);
-
-      const tabBar = el('div', { className: 'lp-tabs' });
+      const closeButton = (
+        <button
+          class="lp-icon-button"
+          data-lp-ui="true"
+          aria-label="关闭"
+          onClick={() => closeModal()}
+        >
+          ×
+        </button>
+      ) as HTMLButtonElement;
+      const header = (
+        <div class="lp-modal-header">
+          <h2 class="lp-modal-title">菜单</h2>
+          {closeButton}
+        </div>
+      );
+      const tabBar = <div class="lp-tabs" />;
       const tabButtons = new Map<TabKey, HTMLButtonElement>();
       for (const tab of TABS) {
         const tabButton = button(tab.label, 'lp-tab', () => renderTab(tab.key));
@@ -120,8 +117,20 @@ export function createDefaultUiPlugin(): Plugin {
         tabBar.appendChild(tabButton);
       }
 
-      const content = el('div', { className: 'lp-panel' });
-      modal.append(header, tabBar, content);
+      const content = <div class="lp-panel" />;
+      const modal = (
+        <div
+          class="lp-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="游戏菜单"
+          data-lp-ui="true"
+        >
+          {header}
+          {tabBar}
+          {content}
+        </div>
+      );
       backdrop.appendChild(modal);
       uiLayer.appendChild(backdrop);
 
@@ -150,85 +159,79 @@ export function createDefaultUiPlugin(): Plugin {
       /** Loads slot metadata, then rebuilds the save tab. */
       const renderSave = async (token: number): Promise<void> => {
         clear(content);
-        content.appendChild(el('h3', { className: 'lp-panel-title', text: '存档' }));
+        content.appendChild(<h3 class="lp-panel-title">存档</h3>);
         if (!save) {
-          content.appendChild(el('p', { className: 'lp-empty', text: '存档服务未启用。' }));
+          content.appendChild(<p class="lp-empty">存档服务未启用。</p>);
           return;
         }
-        content.appendChild(el('p', { className: 'lp-empty', text: '读取中…' }));
+        content.appendChild(<p class="lp-empty">读取中…</p>);
         let slots: SaveSlotInfo[];
         try {
           slots = await save.list();
         } catch {
           if (token !== renderToken) return;
           clear(content);
-          content.appendChild(el('p', { className: 'lp-empty', text: '读取存档失败。' }));
+          content.appendChild(<p class="lp-empty">读取存档失败。</p>);
           return;
         }
         if (token !== renderToken) return;
         clear(content);
-        content.appendChild(el('h3', { className: 'lp-panel-title', text: '存档' }));
+        content.appendChild(<h3 class="lp-panel-title">存档</h3>);
         const bySlot = new Map(slots.map((slot) => [slot.slot, slot]));
         for (const slotName of ['auto', '1', '2', '3']) {
           const info = bySlot.get(slotName);
-          const row = el('div', { className: 'lp-save-row' });
-          const left = el('div', { className: 'lp-save-info' });
           const label = slotName === 'auto' ? '自动存档' : `存档 ${slotName}`;
-          left.appendChild(el('div', { className: 'lp-save-name', text: label }));
-          left.appendChild(
-            el('div', {
-              className: 'lp-save-meta',
-              text: info ? `${info.title} · ${formatTime(info.savedAt)}` : '空存档',
-            }),
+          content.appendChild(
+            <div class="lp-save-row">
+              <div class="lp-save-info">
+                <div class="lp-save-name">{label}</div>
+                <div class="lp-save-meta">
+                  {info ? `${info.title} · ${formatTime(info.savedAt)}` : '空存档'}
+                </div>
+              </div>
+              <div class="lp-save-actions">
+                {slotName !== 'auto'
+                  ? button('保存', 'lp-button', () => {
+                      void (async () => {
+                        try {
+                          await save.save(slotName);
+                          toast('已保存');
+                          refreshSave();
+                        } catch {
+                          toast('保存失败');
+                        }
+                      })();
+                    })
+                  : null}
+                {info
+                  ? button('读取', 'lp-button', () => {
+                      void (async () => {
+                        try {
+                          await save.load(slotName);
+                          closeModal();
+                          toast('已读取存档');
+                        } catch {
+                          toast('读取失败');
+                        }
+                      })();
+                    })
+                  : null}
+                {info && slotName !== 'auto'
+                  ? button('删除', 'lp-button lp-button-quiet', () => {
+                      void (async () => {
+                        try {
+                          await save.remove(slotName);
+                          toast('已删除');
+                          refreshSave();
+                        } catch {
+                          toast('删除失败');
+                        }
+                      })();
+                    })
+                  : null}
+              </div>
+            </div>,
           );
-          const actions = el('div', { className: 'lp-save-actions' });
-          if (slotName !== 'auto') {
-            actions.appendChild(
-              button('保存', 'lp-button', () => {
-                void (async () => {
-                  try {
-                    await save.save(slotName);
-                    toast('已保存');
-                    refreshSave();
-                  } catch {
-                    toast('保存失败');
-                  }
-                })();
-              }),
-            );
-          }
-          if (info) {
-            actions.appendChild(
-              button('读取', 'lp-button', () => {
-                void (async () => {
-                  try {
-                    await save.load(slotName);
-                    closeModal();
-                    toast('已读取存档');
-                  } catch {
-                    toast('读取失败');
-                  }
-                })();
-              }),
-            );
-            if (slotName !== 'auto') {
-              actions.appendChild(
-                button('删除', 'lp-button lp-button-quiet', () => {
-                  void (async () => {
-                    try {
-                      await save.remove(slotName);
-                      toast('已删除');
-                      refreshSave();
-                    } catch {
-                      toast('删除失败');
-                    }
-                  })();
-                }),
-              );
-            }
-          }
-          row.append(left, actions);
-          content.appendChild(row);
         }
       };
 
@@ -242,23 +245,17 @@ export function createDefaultUiPlugin(): Plugin {
         format: (value: number) => string,
         onChange: (value: number) => void,
       ): HTMLElement => {
-        const row = el('div', { className: 'lp-setting' });
-        const head = el('div', { className: 'lp-setting-head' });
-        const valueLabel = el('span', {
-          className: 'lp-setting-value',
-          text: format(value),
-        });
-        head.append(el('span', { className: 'lp-setting-label', text: label }), valueLabel);
-        const range = el('input', {
-          className: 'lp-range',
-          attrs: {
-            type: 'range',
-            min: String(min),
-            max: String(max),
-            step: String(step),
-            value: String(value),
-          },
-        });
+        const row = <div class="lp-setting" />;
+        const valueLabel = <span class="lp-setting-value">{format(value)}</span>;
+        const head = (
+          <div class="lp-setting-head">
+            <span class="lp-setting-label">{label}</span>
+            {valueLabel}
+          </div>
+        );
+        const range = (
+          <input class="lp-range" type="range" min={min} max={max} step={step} value={value} />
+        ) as HTMLInputElement;
         range.addEventListener('input', () => {
           const next = Number(range.value);
           valueLabel.textContent = format(next);
@@ -271,9 +268,9 @@ export function createDefaultUiPlugin(): Plugin {
       /** Settings changes are applied immediately and persisted by the service. */
       const renderSettings = (): void => {
         clear(content);
-        content.appendChild(el('h3', { className: 'lp-panel-title', text: '设置' }));
+        content.appendChild(<h3 class="lp-panel-title">设置</h3>);
         if (!settings) {
-          content.appendChild(el('p', { className: 'lp-empty', text: '设置服务未启用。' }));
+          content.appendChild(<p class="lp-empty">设置服务未启用。</p>);
           return;
         }
         const current = settings.get();
@@ -334,49 +331,47 @@ export function createDefaultUiPlugin(): Plugin {
             (value) => apply({ voiceVolume: value }),
           ),
         );
-        const muteRow = el('label', { className: 'lp-setting lp-setting-inline' });
-        const mute = el('input', {
-          className: 'lp-checkbox',
-          attrs: { type: 'checkbox' },
-        });
+        const muteRow = <label class="lp-setting lp-setting-inline" />;
+        const mute = (<input class="lp-checkbox" type="checkbox" />) as HTMLInputElement;
         mute.checked = current.muted;
         mute.addEventListener('change', () => apply({ muted: mute.checked }));
-        muteRow.append(mute, el('span', { text: '静音' }));
+        muteRow.append(mute, <span>静音</span>);
         content.appendChild(muteRow);
       };
 
       /** Shows the most recent lines, newest at the bottom. */
       const renderHistory = (): void => {
         clear(content);
-        const head = el('div', { className: 'lp-panel-head' });
-        head.appendChild(el('h3', { className: 'lp-panel-title', text: '历史' }));
-        if (history) {
-          head.appendChild(
-            button('清空', 'lp-button lp-button-quiet', () => {
-              history.clear();
-              renderHistory();
-            }),
-          );
-        }
-        content.appendChild(head);
+        content.appendChild(
+          <div class="lp-panel-head">
+            <h3 class="lp-panel-title">历史</h3>
+            {history
+              ? button('清空', 'lp-button lp-button-quiet', () => {
+                  history.clear();
+                  renderHistory();
+                })
+              : null}
+          </div>,
+        );
         if (!history) {
-          content.appendChild(el('p', { className: 'lp-empty', text: '历史服务未启用。' }));
+          content.appendChild(<p class="lp-empty">历史服务未启用。</p>);
           return;
         }
         const entries = history.list();
         if (entries.length === 0) {
-          content.appendChild(el('p', { className: 'lp-empty', text: '还没有对话记录。' }));
+          content.appendChild(<p class="lp-empty">还没有对话记录。</p>);
           return;
         }
-        const list = el('div', { className: 'lp-history' });
-        for (const entry of entries) {
-          const row = el('div', { className: 'lp-history-entry' });
-          if (entry.speaker) {
-            row.appendChild(el('div', { className: 'lp-history-speaker', text: entry.speaker }));
-          }
-          row.appendChild(el('div', { className: 'lp-history-text', text: entry.text }));
-          list.appendChild(row);
-        }
+        const list = (
+          <div class="lp-history">
+            {entries.map((entry) => (
+              <div class="lp-history-entry">
+                {entry.speaker ? <div class="lp-history-speaker">{entry.speaker}</div> : null}
+                <div class="lp-history-text">{entry.text}</div>
+              </div>
+            ))}
+          </div>
+        );
         content.appendChild(list);
         list.scrollTop = list.scrollHeight;
       };
