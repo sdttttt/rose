@@ -2,9 +2,9 @@
 
 [![CI](https://github.com/sdttttt/rose/actions/workflows/ci.yml/badge.svg)](https://github.com/sdttttt/rose/actions/workflows/ci.yml)
 
-Rose 一个基于H5的纯 DOM 视觉小说（AVG）引擎。
+Rose 是一个基于 H5 的纯 DOM 视觉小说（AVG）引擎。
 
-## rose CLI 
+## rose CLI
 
 一个游戏项目就是一个目录：`game.json`（项目清单）、`story/scenes/*.json`（场景）、`assets/`（素材，自动扫描）。
 
