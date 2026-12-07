@@ -9,7 +9,9 @@
   "exports": {
     ".": "./src/index.ts",
     "./style.css": "./src/styles/runtime.css",
-    "./debug": "./src/plugins/debug-panel/plugin.ts"
+    "./debug": "./src/plugins/debug-panel/plugin.tsx",
+    "./jsx-runtime": "./src/dom/jsx-runtime.ts",
+    "./jsx-dev-runtime": "./src/dom/jsx-dev-runtime.ts"
   },
   "dependencies": {
     "@rose/plugin-sdk": "workspace:*"

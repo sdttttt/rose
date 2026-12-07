@@ -1,8 +1,12 @@
+/** @jsxImportSource ../dom */
+
 /**
  * DOM presenter for dialogue, choices, and waits.
  *
  * Runtime status flips to `waiting` while a say/choice is pending. The
  * presenter resolves each request on input, auto/skip timers, or abort.
+ * Structure is built with the in-repo JSX runtime; the typewriter keeps
+ * updating text nodes directly.
  */
 
 import type {
@@ -13,7 +17,7 @@ import type {
   PresenterPort,
   SayOutcome,
 } from '@rose/plugin-sdk';
-import { clear, el } from '../dom/dom';
+import { clear } from '../dom/dom';
 import { InputRouter } from '../input/router';
 import type { LayerService } from '../stage/layers';
 import { Typewriter } from './typewriter';
@@ -70,28 +74,16 @@ export class DomPresenter implements PresenterPort {
     const textLayer = options.layers.get('text');
     const choiceLayer = options.layers.get('choices');
 
-    this.dialogue = el('div', { className: 'lp-dialogue' });
-    this.dialogue.setAttribute('role', 'log');
-    this.dialogue.hidden = true;
+    this.dialogue = (<div class="lp-dialogue" role="log" hidden />) as HTMLDivElement;
+    this.nameplate = (<div class="lp-nameplate" hidden />) as HTMLDivElement;
+    this.text = (<div class="lp-text" aria-live="off" />) as HTMLDivElement;
+    this.indicator = (<span class="lp-indicator">▼</span>) as HTMLSpanElement;
 
-    this.nameplate = el('div', { className: 'lp-nameplate' });
-    this.nameplate.hidden = true;
-
-    this.text = el('div', { className: 'lp-text' });
-    this.text.setAttribute('aria-live', 'off');
-
-    this.indicator = el('span', { className: 'lp-indicator', text: '▼' });
-    this.indicator.hidden = true;
-
-    this.dialogue.appendChild(this.nameplate);
-    this.dialogue.appendChild(this.text);
-    this.dialogue.appendChild(this.indicator);
+    this.dialogue.append(this.nameplate, this.text, this.indicator);
     textLayer.appendChild(this.dialogue);
 
-    this.choices = el('div', { className: 'lp-choices', dataset: { lpUi: 'true' } });
-    this.choices.hidden = true;
-    this.prompt = el('div', { className: 'lp-choice-prompt', dataset: { lpUi: 'true' } });
-    this.prompt.hidden = true;
+    this.choices = (<div class="lp-choices" data-lp-ui="true" hidden />) as HTMLDivElement;
+    this.prompt = (<div class="lp-choice-prompt" data-lp-ui="true" hidden />) as HTMLDivElement;
     choiceLayer.appendChild(this.prompt);
     choiceLayer.appendChild(this.choices);
 
@@ -190,14 +182,16 @@ export class DomPresenter implements PresenterPort {
       active.offAbort = settings.token.onAbort(() => this.finishChoice(''));
 
       for (const option of options) {
-        const button = el('button', {
-          className: 'lp-choice',
-          text: option.text,
-          attrs: { type: 'button' },
-          dataset: { lpUi: 'true' },
-        });
-        button.addEventListener('click', () => this.finishChoice(option.id));
-        this.choices.appendChild(button);
+        this.choices.appendChild(
+          <button
+            class="lp-choice"
+            type="button"
+            data-lp-ui="true"
+            onClick={() => this.finishChoice(option.id)}
+          >
+            {option.text}
+          </button>,
+        );
       }
       this.choices.addEventListener('keydown', keydown);
       this.choices.querySelector<HTMLButtonElement>('button')?.focus();

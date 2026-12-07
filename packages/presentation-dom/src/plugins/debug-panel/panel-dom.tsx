@@ -1,9 +1,11 @@
+/** @jsxImportSource ../../dom */
+
 /**
  * DOM builders for the debug panel.
  *
  * Pure construction helpers: they take data and callbacks and return detached
- * elements; wiring and lifecycle live in plugin.ts. All text goes through
- * `textContent`, and every interactive element carries `data-lp-ui` so the
+ * elements; wiring and lifecycle live in plugin.tsx. All text goes through
+ * text nodes, and every interactive element carries `data-lp-ui` so the
  * input router never treats panel interaction as "advance dialogue".
  */
 
@@ -13,7 +15,6 @@ import type {
   RuntimeModes,
   RuntimeStoryInfo,
 } from '@rose/plugin-sdk';
-import { el } from '../../dom/dom';
 
 export type DebugTabKey = 'state' | 'log' | 'controls';
 
@@ -43,72 +44,82 @@ function controlButton(
   active = false,
   disabled = false,
 ): HTMLButtonElement {
-  const button = el('button', {
-    className: active ? 'lp-dbg-button is-active' : 'lp-dbg-button',
-    text: label,
-    attrs: { type: 'button', 'aria-pressed': String(active) },
-    dataset: { lpUi: 'true' },
-  });
+  const button = (
+    <button
+      class={active ? 'lp-dbg-button is-active' : 'lp-dbg-button'}
+      type="button"
+      aria-pressed={String(active)}
+      data-lp-ui="true"
+      onClick={onClick}
+    >
+      {label}
+    </button>
+  ) as HTMLButtonElement;
   if (disabled) button.disabled = true;
-  button.addEventListener('click', onClick);
   return button;
 }
 
 function createSection(title: string): HTMLElement {
-  const section = el('div', { className: 'lp-dbg-section' });
-  section.appendChild(el('div', { className: 'lp-dbg-section-title', text: title }));
-  return section;
+  return (
+    <div class="lp-dbg-section">
+      <div class="lp-dbg-section-title">{title}</div>
+    </div>
+  );
 }
 
 function kv(key: string, value: string, title?: string): HTMLElement {
-  const row = el('div', { className: 'lp-dbg-kv' });
-  row.append(
-    el('span', { className: 'lp-dbg-key', text: key }),
-    el('span', {
-      className: 'lp-dbg-val',
-      text: value,
-      ...(title === undefined ? {} : { attrs: { title } }),
-    }),
+  return (
+    <div class="lp-dbg-kv">
+      <span class="lp-dbg-key">{key}</span>
+      <span class="lp-dbg-val" title={title}>
+        {value}
+      </span>
+    </div>
   );
-  return row;
 }
 
 /** Builds the fixed handle button and the drawer panel (panel starts hidden). */
 export function createPanelShell(): DebugPanelShell {
-  const handle = el('button', {
-    className: 'lp-dbg-handle',
-    text: '调试',
-    attrs: { type: 'button', 'aria-expanded': 'false' },
-    dataset: { lpUi: 'true' },
-  });
-  const closeButton = el('button', {
-    className: 'lp-dbg-button lp-dbg-close',
-    text: '×',
-    attrs: { type: 'button', 'aria-label': '关闭调试面板' },
-    dataset: { lpUi: 'true' },
-  });
+  const handle = (
+    <button class="lp-dbg-handle" type="button" aria-expanded="false" data-lp-ui="true">
+      调试
+    </button>
+  ) as HTMLButtonElement;
+  const closeButton = (
+    <button
+      class="lp-dbg-button lp-dbg-close"
+      type="button"
+      aria-label="关闭调试面板"
+      data-lp-ui="true"
+    >
+      ×
+    </button>
+  ) as HTMLButtonElement;
   const tabButtons = new Map<DebugTabKey, HTMLButtonElement>();
-  const tabBar = el('div', { className: 'lp-dbg-tabs', dataset: { lpUi: 'true' } });
+  const tabBar = <div class="lp-dbg-tabs" data-lp-ui="true" />;
   for (const tab of DEBUG_TABS) {
-    const tabButton = el('button', {
-      className: 'lp-dbg-tab',
-      text: tab.label,
-      attrs: { type: 'button' },
-      dataset: { lpUi: 'true', tab: tab.key },
-    });
+    const tabButton = (
+      <button class="lp-dbg-tab" type="button" data-lp-ui="true" data-tab={tab.key}>
+        {tab.label}
+      </button>
+    ) as HTMLButtonElement;
     tabButtons.set(tab.key, tabButton);
     tabBar.appendChild(tabButton);
   }
-  const content = el('div', { className: 'lp-dbg-content', dataset: { lpUi: 'true' } });
-  const header = el('div', { className: 'lp-dbg-header', dataset: { lpUi: 'true' } });
-  header.append(el('span', { className: 'lp-dbg-title', text: '调试面板' }), closeButton);
-  const panel = el('div', {
-    className: 'lp-dbg-panel',
-    attrs: { role: 'dialog', 'aria-label': '调试面板' },
-    dataset: { lpUi: 'true' },
-  });
-  panel.hidden = true;
-  panel.append(header, tabBar, content);
+  const content = <div class="lp-dbg-content" data-lp-ui="true" />;
+  const header = (
+    <div class="lp-dbg-header" data-lp-ui="true">
+      <span class="lp-dbg-title">调试面板</span>
+      {closeButton}
+    </div>
+  );
+  const panel = (
+    <div class="lp-dbg-panel" role="dialog" aria-label="调试面板" data-lp-ui="true" hidden>
+      {header}
+      {tabBar}
+      {content}
+    </div>
+  );
   return { handle, panel, closeButton, content, tabButtons };
 }
 
@@ -118,18 +129,15 @@ export function renderStatusTab(
   story: RuntimeStoryInfo,
   onRefresh: () => void,
 ): HTMLElement {
-  const root = el('div', { className: 'lp-dbg-state' });
-
-  const head = el('div', { className: 'lp-dbg-section-head' });
-  const badge = el('span', { className: 'lp-dbg-badge', text: snapshot.status });
-  if (snapshot.status === 'error') badge.classList.add('is-error');
-  head.appendChild(badge);
-  if (snapshot.paused) {
-    head.appendChild(el('span', { className: 'lp-dbg-badge is-paused', text: '已暂停' }));
-  }
-  head.appendChild(controlButton('刷新', onRefresh));
-  root.appendChild(head);
-
+  const head = (
+    <div class="lp-dbg-section-head">
+      <span class={snapshot.status === 'error' ? 'lp-dbg-badge is-error' : 'lp-dbg-badge'}>
+        {snapshot.status}
+      </span>
+      {snapshot.paused ? <span class="lp-dbg-badge is-paused">已暂停</span> : null}
+      {controlButton('刷新', onRefresh)}
+    </div>
+  );
   const storySection = createSection('故事');
   storySection.append(
     kv('id', story.id),
@@ -137,23 +145,29 @@ export function renderStatusTab(
     kv('version', String(story.version)),
     kv('fingerprint', story.fingerprint.slice(0, 12), story.fingerprint),
   );
-  root.appendChild(storySection);
+  const root = (
+    <div class="lp-dbg-state">
+      {head}
+      {storySection}
+    </div>
+  );
 
+  const execSection = createSection('执行');
   if (snapshot.sceneId === null) {
-    const execSection = createSection('执行');
-    execSection.appendChild(el('div', { className: 'lp-dbg-empty', text: '尚未开始运行。' }));
+    execSection.appendChild(<div class="lp-dbg-empty">尚未开始运行。</div>);
     root.appendChild(execSection);
     return root;
   }
 
-  const execSection = createSection('执行');
-  execSection.appendChild(kv('scene', snapshot.sceneId));
-  execSection.appendChild(kv('pc', String(snapshot.pc)));
+  execSection.append(kv('scene', snapshot.sceneId), kv('pc', String(snapshot.pc)));
   if (snapshot.callStack.length > 0) {
-    const stack = el('div', { className: 'lp-dbg-stack' });
-    for (const entry of snapshot.callStack) {
-      stack.appendChild(el('div', { text: `↳ ${entry.sceneId}@${entry.pc}` }));
-    }
+    const stack = (
+      <div class="lp-dbg-stack">
+        {snapshot.callStack.map((entry) => (
+          <div>{`↳ ${entry.sceneId}@${entry.pc}`}</div>
+        ))}
+      </div>
+    );
     execSection.appendChild(stack);
   }
   if (snapshot.pending) {
@@ -164,7 +178,7 @@ export function renderStatusTab(
   const varsSection = createSection('变量');
   const varEntries = Object.entries(snapshot.vars);
   if (varEntries.length === 0) {
-    varsSection.appendChild(el('div', { className: 'lp-dbg-empty', text: '（无）' }));
+    varsSection.appendChild(<div class="lp-dbg-empty">（无）</div>);
   } else {
     for (const [name, value] of varEntries) {
       varsSection.appendChild(kv(name, JSON.stringify(value) ?? 'undefined'));
@@ -194,14 +208,13 @@ export function appendLogEntry(
   maxLength: number,
 ): HTMLElement {
   const preview = formatPayload(payload, maxLength);
-  const entry = el('div', { className: 'lp-dbg-log-entry' });
-  entry.append(
-    el('span', { className: 'lp-dbg-log-event', text: event }),
-    el('span', {
-      className: 'lp-dbg-log-payload',
-      text: preview,
-      attrs: { title: preview },
-    }),
+  const entry = (
+    <div class="lp-dbg-log-entry">
+      <span class="lp-dbg-log-event">{event}</span>
+      <span class="lp-dbg-log-payload" title={preview}>
+        {preview}
+      </span>
+    </div>
   );
   list.appendChild(entry);
   while (list.childElementCount > limit) {
@@ -243,11 +256,15 @@ export interface ControlsTabSpec {
 }
 
 function textInput(placeholder: string): HTMLInputElement {
-  return el('input', {
-    className: 'lp-dbg-input',
-    attrs: { type: 'text', placeholder, 'aria-label': placeholder },
-    dataset: { lpUi: 'true' },
-  });
+  return (
+    <input
+      class="lp-dbg-input"
+      type="text"
+      placeholder={placeholder}
+      aria-label={placeholder}
+      data-lp-ui="true"
+    />
+  ) as HTMLInputElement;
 }
 
 function breakpointLabel(point: DebugBreakpoint): string {
@@ -258,10 +275,10 @@ function breakpointLabel(point: DebugBreakpoint): string {
 
 /** Builds the controls tab: modes, debug service tools, saves, run control. */
 export function renderControlsTab(spec: ControlsTabSpec): HTMLElement {
-  const root = el('div', { className: 'lp-dbg-controls' });
+  const root = <div class="lp-dbg-controls" />;
 
   const modeSection = createSection('运行模式');
-  const modeRow = el('div', { className: 'lp-dbg-control-row', dataset: { lpUi: 'true' } });
+  const modeRow = <div class="lp-dbg-control-row" data-lp-ui="true" />;
   modeRow.append(
     controlButton('自动', spec.onToggleAuto, spec.modes.auto),
     controlButton('快进', spec.onToggleSkip, spec.modes.skip),
@@ -272,23 +289,22 @@ export function renderControlsTab(spec: ControlsTabSpec): HTMLElement {
   const debug = spec.debug;
   if (debug) {
     const stepSection = createSection('调试执行');
-    const stepRow = el('div', { className: 'lp-dbg-control-row', dataset: { lpUi: 'true' } });
+    const stepRow = <div class="lp-dbg-control-row" data-lp-ui="true" />;
     stepRow.append(
       controlButton('继续', debug.onResume, false, !debug.paused),
       controlButton('单步', debug.onStep, false, !debug.paused),
     );
     stepSection.append(
       stepRow,
-      el('div', {
-        className: 'lp-dbg-empty',
-        text: debug.paused ? '运行已暂停于断点。' : '命中断点后可继续或单步。',
-      }),
+      <div class="lp-dbg-empty">
+        {debug.paused ? '运行已暂停于断点。' : '命中断点后可继续或单步。'}
+      </div>,
     );
     root.appendChild(stepSection);
 
     const jumpSection = createSection('跳转');
     const jumpInput = textInput('场景#标签');
-    const jumpRow = el('div', { className: 'lp-dbg-input-row', dataset: { lpUi: 'true' } });
+    const jumpRow = <div class="lp-dbg-input-row" data-lp-ui="true" />;
     jumpRow.append(
       jumpInput,
       controlButton('跳转', () => {
@@ -297,18 +313,12 @@ export function renderControlsTab(spec: ControlsTabSpec): HTMLElement {
         debug.onJump(value);
       }),
     );
-    jumpSection.append(
-      jumpRow,
-      el('div', { className: 'lp-dbg-empty', text: '跳过后画面可能与剧情不同步。' }),
-    );
+    jumpSection.append(jumpRow, <div class="lp-dbg-empty">跳过后画面可能与剧情不同步。</div>);
     root.appendChild(jumpSection);
 
     const breakpointSection = createSection('断点');
     const breakpointInput = textInput('场景#标签 或 场景@pc');
-    const breakpointRow = el('div', {
-      className: 'lp-dbg-input-row',
-      dataset: { lpUi: 'true' },
-    });
+    const breakpointRow = <div class="lp-dbg-input-row" data-lp-ui="true" />;
     breakpointRow.append(
       breakpointInput,
       controlButton('添加', () => {
@@ -320,12 +330,13 @@ export function renderControlsTab(spec: ControlsTabSpec): HTMLElement {
     );
     breakpointSection.appendChild(breakpointRow);
     if (debug.breakpoints.length > 0) {
-      const list = el('div', { className: 'lp-dbg-bp-list', dataset: { lpUi: 'true' } });
+      const list = <div class="lp-dbg-bp-list" data-lp-ui="true" />;
       debug.breakpoints.forEach((point, index) => {
-        const row = el('div', { className: 'lp-dbg-bp-row' });
-        row.append(
-          el('span', { className: 'lp-dbg-bp-text', text: breakpointLabel(point) }),
-          controlButton('删除', () => debug.onRemoveBreakpoint(index)),
+        const row = (
+          <div class="lp-dbg-bp-row">
+            <span class="lp-dbg-bp-text">{breakpointLabel(point)}</span>
+            {controlButton('删除', () => debug.onRemoveBreakpoint(index))}
+          </div>
         );
         list.appendChild(row);
       });
@@ -336,7 +347,7 @@ export function renderControlsTab(spec: ControlsTabSpec): HTMLElement {
     const varSection = createSection('变量');
     const varNameInput = textInput('变量名');
     const varValueInput = textInput('JSON 值');
-    const varRow = el('div', { className: 'lp-dbg-input-row', dataset: { lpUi: 'true' } });
+    const varRow = <div class="lp-dbg-input-row" data-lp-ui="true" />;
     varRow.append(
       varNameInput,
       varValueInput,
@@ -351,26 +362,23 @@ export function renderControlsTab(spec: ControlsTabSpec): HTMLElement {
   }
 
   const saveSection = createSection('调试存档');
-  const saveRow = el('div', { className: 'lp-dbg-control-row', dataset: { lpUi: 'true' } });
+  const saveRow = <div class="lp-dbg-control-row" data-lp-ui="true" />;
   saveRow.append(
     controlButton('保存', spec.onSave, false, !spec.saveReady),
     controlButton('读取', spec.onLoad, false, !spec.saveReady),
   );
   saveSection.append(saveRow);
   if (!spec.saveReady) {
-    saveSection.appendChild(el('div', { className: 'lp-dbg-empty', text: '存档服务未启用。' }));
+    saveSection.appendChild(<div class="lp-dbg-empty">存档服务未启用。</div>);
   }
   root.appendChild(saveSection);
 
   const runSection = createSection('运行控制');
-  const runRow = el('div', { className: 'lp-dbg-control-row', dataset: { lpUi: 'true' } });
+  const runRow = <div class="lp-dbg-control-row" data-lp-ui="true" />;
   runRow.append(controlButton('重新开始', spec.onStart), controlButton('停止', spec.onStop));
-  runSection.append(
-    runRow,
-    el('div', { className: 'lp-dbg-empty', text: '重新开始会从入口场景重新运行。' }),
-  );
+  runSection.append(runRow, <div class="lp-dbg-empty">重新开始会从入口场景重新运行。</div>);
   root.appendChild(runSection);
 
-  root.appendChild(el('div', { className: 'lp-dbg-note', text: spec.note }));
+  root.appendChild(<div class="lp-dbg-note">{spec.note}</div>);
   return root;
 }

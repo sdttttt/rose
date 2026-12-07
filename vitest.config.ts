@@ -6,7 +6,7 @@ export default defineConfig({
       provider: 'v8',
       reporter: ['text', 'html'],
       reportsDirectory: 'coverage',
-      include: ['packages/*/src/**/*.ts'],
+      include: ['packages/*/src/**/*.ts', 'packages/*/src/**/*.tsx'],
       exclude: ['packages/runtime/src/testing/**', 'packages/presentation-gl/src/testing/**'],
       thresholds: {
         statements: 90,

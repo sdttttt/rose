@@ -1,9 +1,12 @@
+/** @jsxImportSource ../dom */
+
 /**
  * DOM stage implementation.
  *
  * Backgrounds use two slots so a new image can fade in above the old one.
  * Generation counters let a newer transition cancel an older async animation.
- * Character state is kept as semantic snapshots for saves.
+ * Character state is kept as semantic snapshots for saves. Elements are
+ * built with the in-repo JSX runtime; tweens keep writing styles directly.
  */
 
 import type {
@@ -18,7 +21,6 @@ import type {
   StageSnapshot,
   TransitionSpec,
 } from '@rose/plugin-sdk';
-import { el } from '../dom/dom';
 import { animate } from '../dom/tween';
 import { characterLeft } from './layout';
 import type { LayerService } from './layers';
@@ -58,10 +60,9 @@ export class DomStage implements StagePort {
   constructor(private readonly options: DomStageOptions) {
     const layer = options.layers.get('bg');
     const makeSlot = (): BgSlot => {
-      const container = el('div', { className: 'lp-bg-slot' });
+      const container = (<div class="lp-bg-slot" />) as HTMLDivElement;
       container.style.opacity = '0';
-      const image = el('img', { className: 'lp-bg-image', attrs: { alt: '' } });
-      image.draggable = false;
+      const image = (<img class="lp-bg-image" alt="" draggable="false" />) as HTMLImageElement;
       container.appendChild(image);
       layer.appendChild(container);
       return { container, image };
@@ -312,16 +313,14 @@ export class DomStage implements StagePort {
   }
 
   private createCharacterView(slot: string, snapshot: CharacterSnapshot): CharacterView {
-    const container = el('div', { className: 'lp-character' });
-    container.dataset.slot = slot;
+    const container = (<div class="lp-character" data-slot={slot} />) as HTMLDivElement;
     container.style.left = characterLeft(snapshot.at);
     container.style.zIndex = String(snapshot.z ?? 0);
     const scale = snapshot.scale ?? 1;
     const flip = snapshot.flip ? -1 : 1;
     container.style.transform = `translateX(-50%) scale(${scale}) scaleX(${flip})`;
     container.style.opacity = '0';
-    const image = el('img', { className: 'lp-character-image', attrs: { alt: '' } });
-    image.draggable = false;
+    const image = (<img class="lp-character-image" alt="" draggable="false" />) as HTMLImageElement;
     container.appendChild(image);
     this.options.layers.get('chars').appendChild(container);
     void this.loadInto(image, snapshot.assetId);

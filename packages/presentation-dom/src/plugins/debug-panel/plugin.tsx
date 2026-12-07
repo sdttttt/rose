@@ -1,3 +1,5 @@
+/** @jsxImportSource ../../dom */
+
 /**
  * Debug panel plugin (development tool, order 95).
  *
@@ -108,9 +110,7 @@ export function createDebugPanelPlugin(options: DebugPanelOptions): Plugin {
 
       // The log list lives outside the tab content so events keep appending
       // while other tabs are visible; it is re-attached when the tab opens.
-      const logList = document.createElement('div');
-      logList.className = 'lp-dbg-log';
-      logList.dataset.lpUi = 'true';
+      const logList = <div class="lp-dbg-log" data-lp-ui="true" />;
 
       let activeTab: DebugTabKey = 'state';
       let modes: RuntimeModes = { auto: false, skip: false };
