@@ -2,9 +2,9 @@
 
 [![CI](https://github.com/sdttttt/rose/actions/workflows/ci.yml/badge.svg)](https://github.com/sdttttt/rose/actions/workflows/ci.yml)
 
-Rose 是一个不依赖前端框架的纯 DOM 视觉小说（AVG）引擎：JSON 剧本编译为扁平指令后由解释器执行，存档、历史、设置、音频等系统功能由内置插件提供。Web 侧提供开箱即用的组装入口；`rose` CLI 则让你只写配置文件和场景 JSON，就能生成完整可玩的游戏。
+Rose 一个基于H5的纯 DOM 视觉小说（AVG）引擎。
 
-## 用 rose CLI 创作游戏
+## rose CLI 
 
 一个游戏项目就是一个目录：`game.json`（项目清单）、`story/scenes/*.json`（场景）、`assets/`（素材，自动扫描）。
 
