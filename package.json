@@ -27,6 +27,7 @@
     "rose": "bun packages/cli/src/bin.ts",
     "build:wasm": "cd packages/wasm-expr/rust && cargo build --release --target wasm32-unknown-unknown && cp target/wasm32-unknown-unknown/release/rose_expr.wasm ../wasm/expr.wasm",
     "build:cli": "bun scripts/build-cli.ts",
+    "build:desktop": "bun run build && bun run --filter @rose/desktop tauri:build",
     "hooks:install": "git rev-parse --git-dir >/dev/null 2>&1 && git config core.hooksPath .githooks || true",
     "prepare": "bun run hooks:install"
   },

@@ -44,6 +44,7 @@ export default {
         'storage-web',
         'wasm-web',
         'demo',
+        'desktop',
         'docs',
         'deps',
         'repo',

@@ -1,0 +1,15 @@
+[package]
+name = "rose-desktop-shell"
+version = "0.1.0"
+edition = "2021"
+description = "Rose AVG engine desktop shell"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+
+[profile.release]
+strip = true

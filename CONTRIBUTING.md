@@ -42,8 +42,8 @@
 
 ```text
 plugin-sdk  runtime  presentation-dom  presentation-gl  bootstrap-web
-assets-web  audio-web  clock-web  env-web  storage-web  wasm-web
-demo  docs  deps  repo
+cli  assets-web  audio-web  clock-web  env-web  storage-web  wasm-web
+demo  desktop  docs  deps  repo
 ```
 
 - 涉及多个包或仓库级改动时使用 `repo`。

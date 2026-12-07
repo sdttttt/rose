@@ -21,6 +21,7 @@ bun run test:watch       # vitest watch
 bun run generate:audio   # 重新生成 demo 的占位 WAV 音频
 bun run rose             # @rose/cli：rose check/dev/build/new <dir>，配置文件驱动的游戏生成器
 bun run build:cli        # 把 @rose/cli 编译为独立二进制（packages/cli/dist/rose）
+bun run build:desktop    # 构建 demo 并用 Tauri 2 打包桌面应用（需要 Rust 工具链）
 bun run build:wasm       # 构建 wasm-expr 的 Rust 模块（需要 Rust 工具链，产物已提交）
 bun run hooks:install    # 设置 core.hooksPath 到 .githooks（bun install 会自动执行）
 ```
@@ -49,6 +50,8 @@ apps/demo
        -> @rose/wasm-expr          -> @rose/plugin-sdk + runtime + wasm-web
        -> clock-web / env-web / assets-web / storage-web / audio-web / wasm-web
             -> @rose/plugin-sdk
+
+apps/desktop（Tauri 2 桌面壳，无 @rose 依赖；打包 demo 构建产物或任意 rose build 输出）
 ```
 
 - `plugin-sdk`：宿主无关的契约层，包含端口、Plugin/Service/Command/Hook 类型、存档快照类型与 WASM 桥。
@@ -57,6 +60,7 @@ apps/demo
 - `presentation-gl`：可选的 WebGL2 舞台。`createGlPresentationFactory()` 产出与 DOM 版同构的 `DomPresentation`（GL canvas 置于层栈之下渲染背景/立绘，文本/UI/fade 仍是 DOM），`canvas.getContext('webgl2')` 失败时自动回退 `DomStage`。经 `createWebRuntime({ presentation })` 启用；测试替身经 `./testing` 子路径导出（不计覆盖率）。
 - `bootstrap-web`：唯一的 Web 组装入口。`createWebRuntime()` 会编译剧本、创建适配器与 `DomPresentation`，再调用 `createRuntime()`；它还包装了 `runtime.destroy()`，确保 runtime 销毁后清理表现层。`titleScreen` 选项提供配置驱动的标题画面（组件在 `presentation-dom`），并接管首次 `runtime.start()`。
 - `cli`：`rose` 命令行。游戏项目 = `game.json`（rose-game/1 清单）+ `story/scenes/*.json` + `assets/`；CLI 拼装 `StorySource` 后复用 runtime 编译器，通过虚拟模块 + Vite 提供 `check`/`dev`/`build`/`new`。清单属于宿主/工具层，永不进入 `StorySource`。详见 `packages/cli/README.md`。
+- `desktop`（`apps/desktop`）：Tauri 2 桌面壳，零 TS 源码、不使用 Tauri IPC，只是加载静态产物的 WebView 窗口。`bun run build:desktop` 打包 demo；`rose build --desktop` 把壳模板复制到 `<project>/.rose-desktop/` 并改写 `tauri.conf.json` 后调用 `@tauri-apps/cli` 导出安装包（需要完整 checkout + Rust stable + 仓库内 `bun install`）。对 `bun run check` 完全不可见（无 TS/无测试/不计覆盖率）。
 - `apps/demo` 不应手动拼装适配器；只使用 `bootstrap-web` 暴露的 `createWebRuntime()` 与 `defineStory()`。
 
 ### 核心数据流
@@ -126,7 +130,7 @@ Bun 使用隔离式 workspace 链接：一个包只能 import 自己 `package.js
 
 - 所有提交必须遵循 Conventional Commits，完整说明见 `CONTRIBUTING.md`。
 - 格式：`<type>(<scope>): <subject>`。`type` 限定为 `feat` / `fix` / `docs` / `test` / `refactor` / `perf` / `build` / `ci` / `chore` / `style` / `revert`。
-- `scope` 可选，但必须是 `plugin-sdk`、`runtime`、`presentation-dom`、`presentation-gl`、`bootstrap-web`、各 `*-web`、`demo`、`docs`、`deps`、`repo` 之一。
+- `scope` 可选，但必须是 `plugin-sdk`、`runtime`、`presentation-dom`、`presentation-gl`、`bootstrap-web`、`cli`、各 `*-web`、`demo`、`desktop`、`docs`、`deps`、`repo` 之一。
 - 提交信息用于 changelog：`!` 或 `BREAKING CHANGE:` 标记破坏性变更。
 - `bun install` 会通过 `prepare` 安装 `.githooks/commit-msg`；提交时由 commitlint 校验，禁止使用 `--no-verify` 绕过。
 - 代码质量仍以 `bun run check` 为门槛；提交信息校验与代码校验相互独立。
@@ -145,4 +149,5 @@ Bun 使用隔离式 workspace 链接：一个包只能 import 自己 `package.js
 - `storage-mygo`（bbolt）尚未实现。
 - WASM：`wasm-expr` 提供基于 Rust（`packages/wasm-expr/rust`）的表达式求值引擎，经自定义 JSON ABI（`rose_alloc`/`rose_free`/`rose_eval`）与 `wasm-web` 桥接入，`createRuntime({ exprEngine })` 注入、失败回退 JS。基准结论：微型表达式求值 WASM 全面慢于 JS（边界序列化开销主导），WASM 只适合重计算场景。`wasm/expr.wasm` 产物已提交，无需 Rust 工具链即可使用。
 - V1 明确不包含：文本内联标记、热重载、外部插件动态加载、WebGL 后期特效（背景/立绘的 WebGL2 渲染已随 `presentation-gl` 可选启用）、存档缩略图、自制 DSL。（开发期调试面板与 `DebugService` 已随 2026-12 的调试设施落地，仅显式启用时打包。）
+- 桌面壳（`apps/desktop` + `rose build --desktop`）已落地，目标平台 macOS（arm64）+ Windows（NSIS）；V1 不含：自动更新、签名/公证、逐游戏自定义图标（共用占位图标）、文件化存档（IndexedDB 在 WebView 内持久可用）、Linux 包、独立 Player 应用。桌面导出前置条件：完整 checkout + Rust stable + 仓库内 `bun install`；产物未签名，首次启动需绕过 Gatekeeper/SmartScreen。
 - Demo 剧本与资源位于 `apps/demo/src/story` 与 `apps/demo/public/assets`。
