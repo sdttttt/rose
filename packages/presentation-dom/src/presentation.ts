@@ -3,15 +3,27 @@
  * and input control. Created once by `bootstrap-web` and disposed with the runtime.
  */
 
-import type { AssetSource, Clock, EnvPort } from '@rose/plugin-sdk';
+import type { AssetSource, Clock, EnvPort, StagePort } from '@rose/plugin-sdk';
 import { el } from './dom/dom';
 import type { InputControl } from './input/service';
 import type { PresentationPreferences } from './presenter/dom-presenter';
 import { DomPresenter } from './presenter/dom-presenter';
 import { computeStageScale, type DesignSize } from './stage/layout';
-import { LayerStack } from './stage/layers';
+import { LayerStack, type LayerService } from './stage/layers';
 import { DomStage } from './stage/stage';
 import { applyTheme, type ThemeTokens } from './theme';
+
+/** Dependencies handed to a stage factory; `design` is already resolved to its default. */
+export interface StageFactoryDeps {
+  layers: LayerService;
+  assets: AssetSource;
+  clock: Clock;
+  env: EnvPort;
+  design: DesignSize;
+}
+
+/** Creates the visual stage. The default implementation is the DOM stage. */
+export type StageFactory = (deps: StageFactoryDeps) => StagePort;
 
 export interface DomPresentationOptions {
   root: HTMLElement;
@@ -21,13 +33,15 @@ export interface DomPresentationOptions {
   design?: DesignSize;
   theme?: Partial<ThemeTokens>;
   getPreferences?: () => PresentationPreferences;
+  /** Replaces the DOM stage (backgrounds and characters) with a custom StagePort. */
+  stageFactory?: StageFactory;
 }
 
 export class DomPresentation {
   readonly viewport: HTMLElement;
   readonly stageElement: HTMLElement;
   readonly layers: LayerStack;
-  readonly stage: DomStage;
+  readonly stage: StagePort;
   readonly presenter: DomPresenter;
   readonly input: InputControl;
   private readonly unsubscribers: Array<() => void> = [];
@@ -45,12 +59,14 @@ export class DomPresentation {
     this.layers = new LayerStack(this.viewport, this.stageElement);
     applyTheme(this.stageElement, options.theme);
 
-    this.stage = new DomStage({
+    const stageDeps: StageFactoryDeps = {
       layers: this.layers,
       assets: options.assets,
       clock: options.clock,
       env: options.env,
-    });
+      design,
+    };
+    this.stage = options.stageFactory ? options.stageFactory(stageDeps) : new DomStage(stageDeps);
     this.presenter = new DomPresenter({
       layers: this.layers,
       clock: options.clock,

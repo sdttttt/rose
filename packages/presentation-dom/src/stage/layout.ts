@@ -20,10 +20,15 @@ export function computeStageScale(viewport: ViewportSize, design: DesignSize): n
   return Math.min(viewport.width / design.width, viewport.height / design.height);
 }
 
+/** Converts a named slot (or numeric percentage) into a stage-space anchor percentage. */
+export function characterAnchor(at: 'left' | 'center' | 'right' | number | undefined): number {
+  if (typeof at === 'number') return at;
+  if (at === 'left') return 26;
+  if (at === 'right') return 74;
+  return 50;
+}
+
 /** Converts a named slot (or numeric percentage) into a CSS left offset. */
 export function characterLeft(at: 'left' | 'center' | 'right' | number | undefined): string {
-  if (typeof at === 'number') return `${at}%`;
-  if (at === 'left') return '26%';
-  if (at === 'right') return '74%';
-  return '50%';
+  return `${characterAnchor(at)}%`;
 }

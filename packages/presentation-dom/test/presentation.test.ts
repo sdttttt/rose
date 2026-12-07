@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import type { AssetSource } from '@rose/plugin-sdk';
+import type { AssetSource, StagePort } from '@rose/plugin-sdk';
 import { DomPresentation } from '../src/presentation';
+import type { StageFactoryDeps } from '../src/presentation';
+import { DomStage } from '../src/stage/stage';
 import { TestClock, TestEnv } from './helpers';
 
 const assets: AssetSource = { url: (assetId: string) => `fake://${assetId}` };
@@ -68,5 +70,53 @@ describe('DomPresentation', () => {
     expect(viewport.isConnected).toBe(false);
     expect(root.childNodes).toHaveLength(0);
     expect(() => env.setSize(800, 600)).not.toThrow();
+  });
+
+  it('defaults to the DOM stage', () => {
+    const { presentation } = setup();
+    expect(presentation.stage).toBeInstanceOf(DomStage);
+    presentation.dispose();
+  });
+
+  it('uses a custom stage factory and passes resolved deps', async () => {
+    const clock = new TestClock();
+    const env = new TestEnv();
+    const root = document.createElement('div');
+    document.body.appendChild(root);
+    let disposed = false;
+    const stage: StagePort = {
+      apply: async () => {},
+      background: async () => {},
+      showCharacter: async () => {},
+      hideCharacter: async () => {},
+      fade: async () => {},
+      capture: () => ({ background: null, characters: {} }),
+      dispose: () => {
+        disposed = true;
+      },
+    };
+    const seen: StageFactoryDeps[] = [];
+    const presentation = new DomPresentation({
+      root,
+      clock,
+      env,
+      assets,
+      stageFactory: (deps) => {
+        seen.push(deps);
+        return stage;
+      },
+    });
+
+    expect(presentation.stage).toBe(stage);
+    expect(seen).toHaveLength(1);
+    const deps = seen[0];
+    expect(deps?.layers).toBe(presentation.layers);
+    expect(deps?.assets).toBe(assets);
+    expect(deps?.clock).toBe(clock);
+    expect(deps?.env).toBe(env);
+    expect(deps?.design).toEqual({ width: 1920, height: 1080 });
+
+    presentation.dispose();
+    expect(disposed).toBe(true);
   });
 });
