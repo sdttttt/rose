@@ -120,10 +120,58 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+  build-desktop:
+    name: Desktop bundle (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            artifact: rose-desktop-macos
+            paths: apps/desktop/src-tauri/target/release/bundle/dmg/*.dmg
+          - os: windows-latest
+            artifact: rose-desktop-windows
+            paths: apps/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      - name: Cache bun packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ hashFiles('**/bun.lock') }}
+          restore-keys: bun-${{ runner.os }}-
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # Builds the web demo first, then packages it into the Tauri shell.
+      - name: Build desktop bundle
+        run: bun run build:desktop
+
+      - name: Upload desktop artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.paths }}
+          retention-days: 7
+          if-no-files-found: error
+
   publish:
     name: Publish GitHub release
     runs-on: ubuntu-latest
-    needs: [check, build-demo, build-cli]
+    needs: [check, build-demo, build-cli, build-desktop]
     permissions:
       contents: write
     steps:

@@ -142,7 +142,7 @@ Bun 使用隔离式 workspace 链接：一个包只能 import 自己 `package.js
 - 测试按包放置：`packages/<pkg>/test/*.test.ts`；跨包集成测试在 `packages/bootstrap-web/test`。
 - `bun run test:coverage` 使用 v8 覆盖率并强制阈值；`coverage/` 已被 git 忽略。
 - `bun run check` 是交付前门槛，包含格式检查；如果改了格式，先运行 `bun run format`。
-- CI：GitHub Actions（`.github/workflows/ci.yml`）在 push/PR 上运行与本地一致的完整检查、覆盖率阈值、demo 构建与 CLI 二进制冒烟；`release.yml` 在 `v*` 标签上发布六平台 CLI 二进制与 demo zip 到 GitHub Release。
+- CI：GitHub Actions（`.github/workflows/ci.yml`）在 push/PR 上运行与本地一致的完整检查、覆盖率阈值、demo 构建与 CLI 二进制冒烟；`release.yml` 在 `v*` 标签上发布六平台 CLI 二进制、demo zip 与桌面安装包（macOS/Windows 双平台 Tauri 构建）到 GitHub Release。
 
 ## 当前范围与已知缺口
 
