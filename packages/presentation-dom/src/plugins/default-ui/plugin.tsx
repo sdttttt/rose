@@ -28,10 +28,19 @@ function formatTime(timestamp: number): string {
   return `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
+/** Quick bar icon variants; the glyph itself lives in the CSS mask. */
+type QuickIcon = 'auto' | 'skip' | 'menu';
+
 /** Buttons must be marked as UI so clicks do not advance the story. */
-function button(label: string, className: string, onClick: () => void): HTMLButtonElement {
+function button(
+  label: string,
+  className: string,
+  onClick: () => void,
+  icon?: QuickIcon,
+): HTMLButtonElement {
   return (
     <button class={className} type="button" data-lp-ui="true" onClick={onClick}>
+      {icon ? <span class={`lp-quick-icon lp-quick-icon-${icon}`} aria-hidden="true" /> : null}
       {label}
     </button>
   ) as HTMLButtonElement;
@@ -57,13 +66,23 @@ export function createDefaultUiPlugin(): Plugin {
 
       // Quick bar: auto, skip, and menu. It appears when the story starts.
       const quickbar = <div class="lp-quickbar" data-lp-ui="true" hidden />;
-      const autoButton = button('自动', 'lp-quick-button', () => {
-        context.runtime.setModes({ auto: !modes.auto, skip: false });
-      });
-      const skipButton = button('快进', 'lp-quick-button', () => {
-        context.runtime.setModes({ skip: !modes.skip, auto: false });
-      });
-      const menuButton = button('菜单', 'lp-quick-button', () => openModal());
+      const autoButton = button(
+        '自动',
+        'lp-quick-button',
+        () => {
+          context.runtime.setModes({ auto: !modes.auto, skip: false });
+        },
+        'auto',
+      );
+      const skipButton = button(
+        '快进',
+        'lp-quick-button',
+        () => {
+          context.runtime.setModes({ skip: !modes.skip, auto: false });
+        },
+        'skip',
+      );
+      const menuButton = button('菜单', 'lp-quick-button', () => openModal(), 'menu');
       autoButton.setAttribute('aria-pressed', 'false');
       skipButton.setAttribute('aria-pressed', 'false');
       quickbar.append(autoButton, skipButton, menuButton);

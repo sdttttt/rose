@@ -17,7 +17,10 @@ export const DEFAULT_THEME: ThemeTokens = {
   fontFamily:
     '"Noto Sans SC", "PingFang SC", "Heiti SC", "Source Han Sans SC", "Microsoft YaHei", sans-serif',
   textColor: '#ffffff',
-  boxBackground: 'linear-gradient(to bottom, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.92))',
+  // Dialogue backdrop: a bottom scrim that fades to transparent, blending
+  // into the scene instead of drawing a hard box.
+  boxBackground:
+    'linear-gradient(to top, rgba(5, 8, 18, 0.82), rgba(5, 8, 18, 0.46) 52%, rgba(5, 8, 18, 0))',
   boxBorderColor: 'rgba(255, 255, 255, 0.45)',
   accentColor: '#ffd166',
   choiceBackground: 'linear-gradient(to bottom, rgba(12, 12, 14, 0.92), rgba(0, 0, 0, 0.95))',
