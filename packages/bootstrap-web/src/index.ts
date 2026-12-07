@@ -26,6 +26,7 @@ import {
   DomPresentation,
   InputControlToken,
   LayerServiceToken,
+  type DomPresentationOptions,
   type PresentationPreferences,
   type ThemeTokens,
   type TitleScreenHandle,
@@ -46,6 +47,12 @@ export interface CreateWebRuntimeOptions {
    * `start()` call. `false` or omitted keeps the host in charge of starting.
    */
   titleScreen?: TitleScreenSpec | false;
+  /**
+   * Replaces the presentation factory; defaults to the DOM presentation.
+   * `@rose/presentation-gl` ships `createGlPresentationFactory()` for a
+   * WebGL2-backed stage that falls back to the DOM stage without WebGL2.
+   */
+  presentation?: PresentationFactory;
   storage?: StorageAdapter;
   audio?: AudioBackend;
   clock?: Clock;
@@ -73,6 +80,16 @@ function isCompiled(story: StoryInput): story is CompiledStory {
 }
 
 /**
+ * Builds the presentation (stage, presenter, layers, input). Both
+ * `DomPresentation` and the GL-flavored variant from `presentation-gl`
+ * satisfy this signature.
+ */
+export type PresentationFactory = (options: DomPresentationOptions) => DomPresentation;
+
+/** Default presentation factory: the DOM presentation. */
+const defaultPresentation: PresentationFactory = (options) => new DomPresentation(options);
+
+/**
  * Creates a ready-to-use runtime for a browser page.
  * Hosts may override any port (storage, audio, clock, env, assets, wasm).
  */
@@ -96,7 +113,7 @@ export function createWebRuntime(options: CreateWebRuntimeOptions): Runtime {
     };
   };
 
-  const presentation = new DomPresentation({
+  const presentationOptions: DomPresentationOptions = {
     root: options.root,
     clock,
     env,
@@ -104,7 +121,8 @@ export function createWebRuntime(options: CreateWebRuntimeOptions): Runtime {
     design: compiled.design,
     ...(options.theme === undefined ? {} : { theme: options.theme }),
     getPreferences,
-  });
+  };
+  const presentation = (options.presentation ?? defaultPresentation)(presentationOptions);
 
   const disabled = new Set(options.disableBuiltins ?? []);
   const plugins: Plugin[] = [];
@@ -182,7 +200,12 @@ export type {
   ExprEngine,
   Runtime,
 } from '@rose/runtime';
-export type { ThemeTokens, PresentationPreferences, TitleScreenSpec } from '@rose/presentation-dom';
+export type {
+  DomPresentationOptions,
+  ThemeTokens,
+  PresentationPreferences,
+  TitleScreenSpec,
+} from '@rose/presentation-dom';
 export type { Plugin, Logger, SaveService } from '@rose/plugin-sdk';
 
 export { SaveServiceToken, SettingsServiceToken, HistoryServiceToken } from '@rose/plugin-sdk';

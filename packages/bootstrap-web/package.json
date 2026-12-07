@@ -15,6 +15,7 @@
     "@rose/env-web": "workspace:*",
     "@rose/plugin-sdk": "workspace:*",
     "@rose/presentation-dom": "workspace:*",
+    "@rose/presentation-gl": "workspace:*",
     "@rose/runtime": "workspace:*",
     "@rose/storage-web": "workspace:*",
     "@rose/wasm-expr": "workspace:*",
