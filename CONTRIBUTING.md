@@ -41,7 +41,7 @@
 只允许以下 `scope`（小写）：
 
 ```text
-plugin-sdk  runtime  presentation-dom  bootstrap-web
+plugin-sdk  runtime  presentation-dom  presentation-gl  bootstrap-web
 assets-web  audio-web  clock-web  env-web  storage-web  wasm-web
 demo  docs  deps  repo
 ```

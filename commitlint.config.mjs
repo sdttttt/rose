@@ -34,6 +34,7 @@ export default {
         'plugin-sdk',
         'runtime',
         'presentation-dom',
+        'presentation-gl',
         'bootstrap-web',
         'cli',
         'assets-web',
