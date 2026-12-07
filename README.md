@@ -48,6 +48,19 @@ bun run rose check <dir>  # 校验项目
 bun run rose build <dir>  # 构建可部署的静态站点
 ```
 
+## 桌面应用
+
+游戏项目可导出为桌面应用（Tauri 2，产物：macOS arm64 `.dmg`/`.app` 与 Windows NSIS 安装器）：
+
+```bash
+bun run rose -- build --desktop my-game   # 产物在 my-game/dist-desktop/
+bun run build:desktop                     # 把仓库自带 demo 打包为桌面应用
+```
+
+前置条件：完整仓库 checkout、Rust stable 工具链（<https://rustup.rs>）、仓库内 `bun install`。
+产物未签名：macOS 首次运行需右键打开（或 `xattr -cr`），Windows 会触发 SmartScreen 提示。
+详见 `packages/cli/README.md`。
+
 ## 作为库使用
 
 ```bash

@@ -20,10 +20,28 @@ my-game/
 rose check <dir>                  # 校验项目：清单、场景、资源存在性、剧本编译
 rose dev <dir> [--port N]         # 开发服务器（清单/场景/素材变更自动整页刷新）
 rose build <dir> [--out-dir DIR]  # 构建静态站点，默认输出 <dir>/dist
+rose build <dir> --desktop        # 构建后额外导出桌面应用（Tauri 2）到 <dir>/dist-desktop
 rose new <dir> [--title TITLE]    # 在空目录创建脚手架（含占位背景与音频，零素材起步）
 ```
 
 `<dir>` 缺省为当前目录。在仓库内可通过根目录脚本运行：`bun run rose -- check <dir>`。
+
+### 桌面导出（--desktop）
+
+`--desktop` 在静态站点构建成功后，把 `apps/desktop/src-tauri` 的 Tauri 2 壳模板复制到
+`<dir>/.rose-desktop/`，按清单改写应用名 / 标识符 / 版本 / 窗口标题（`tauri.conf.json`），
+调用仓库内安装的 `@tauri-apps/cli` 执行 `tauri build`，并把产物收集到 `<dir>/dist-desktop/`。
+
+- **前置条件**：完整仓库 checkout、Rust stable 工具链（<https://rustup.rs>；macOS 需 Xcode
+  Command Line Tools，Windows 需 MSVC Build Tools）、仓库内 `bun install`。
+- **产物**：macOS 出 `.app` 与 `.dmg`（arm64），Windows 出 NSIS 安装器（`*-setup.exe`）。
+  首次导出需编译约 400 个 crate（数分钟）；`.rose-desktop/` 保留 target 目录，重复导出增量提速。
+- **签名**：V1 产物未签名——macOS 首次运行需右键打开或 `xattr -cr <app>`，Windows 会触发
+  SmartScreen 提示。
+- **应用名**：进入安装包文件名的 `productName` 会转为 ASCII slug（CJK 标题回退到 `id` 的
+  slug）；窗口标题保留清单 `title` 原文。
+- **已知抖动**：macOS 的 dmg 打包偶发 `hdiutil … 资源忙`（上一次的镜像卷未被弹出）。
+  用 `ls /Volumes/` 找到残留卷并 `hdiutil detach <卷> -force` 后重试即可。
 
 ## game.json（rose-game/1）
 
@@ -67,6 +85,7 @@ bun run build:cli -- --target bun-linux-x64   # 交叉编译（bun <target> 三�
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | `rose version` / `help` / `new` / `check` | **完全独立**：编译器已打包进二进制，任意机器可用                                                                                          |
 | `rose dev` / `rose build`                 | 需要可解析的 vite：二进制放在仓库（或任何含 `node_modules/vite` 的环境）内运行时自动委托 `bun` 子进程执行源码 CLI；脱离环境时报出明确指引 |
+| `rose build --desktop`                    | 额外需要完整 checkout + Rust stable + 仓库内 `bun install`（壳模板与 `@tauri-apps/cli` 均来自仓库）                                       |
 
 原因：vite 依赖 rolldown 的原生 `.node` 绑定，bun `--compile` 无法将其嵌入
 二进制，而编译产物内的裸模块解析也不回退磁盘，因此 vite 只能在源码环境中

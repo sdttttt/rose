@@ -72,3 +72,14 @@ describe('runNew', () => {
     expect(wav.length).toBeGreaterThan(44);
   });
 });
+
+describe('scaffold .gitignore', () => {
+  it('emits a gitignore covering desktop export artifacts', async () => {
+    const parent = await mkdtemp(path.join(os.tmpdir(), 'rose-new-'));
+    const dir = path.join(parent, 'ignored');
+    expect(await runNew(dir, {}, recordingIo().io)).toBe(0);
+    const gitignore = await readFile(path.join(dir, '.gitignore'), 'utf8');
+    expect(gitignore).toContain('.rose-desktop/');
+    expect(gitignore).toContain('dist-desktop/');
+  });
+});

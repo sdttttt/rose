@@ -1,9 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { rmSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { readFile, readdir, stat } from 'node:fs/promises';
 import * as path from 'node:path';
 import { runBuild } from '../src';
 import { createTempProject, manifestOf, recordingIo } from './helpers';
+
+vi.mock('../src/desktop', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  runDesktopExport: vi.fn(async () => 0),
+}));
 
 const FIXTURE = fileURLToPath(new URL('./fixtures/little-prince', import.meta.url));
 
@@ -94,4 +100,42 @@ describe('runBuild', () => {
       expect(script).toContain('lp-start');
     },
   );
+});
+
+describe('runBuild --desktop', () => {
+  it(
+    'delegates to the desktop export with the resolved dist dir',
+    { timeout: 120_000 },
+    async () => {
+      const { runDesktopExport } = await import('../src/desktop');
+      const dir = await createTempProject({
+        'game.json': manifestOf({ id: 'desktop-e2e', title: '桌面测试' }),
+        'story/scenes/main.json': JSON.stringify([{ op: 'say', text: '第一句话' }, { op: 'end' }]),
+      });
+      const { io, errors } = recordingIo();
+
+      expect(await runBuild(dir, { desktop: true }, io)).toBe(0);
+      expect(errors).toEqual([]);
+      expect(vi.mocked(runDesktopExport)).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(runDesktopExport)).toHaveBeenCalledWith(
+        expect.objectContaining({ distDir: path.join(dir, 'dist') }),
+      );
+
+      rmSync(dir, { recursive: true, force: true });
+    },
+  );
+
+  it('short-circuits before the desktop export for broken projects', async () => {
+    const { runDesktopExport } = await import('../src/desktop');
+    vi.mocked(runDesktopExport).mockClear();
+    const dir = await createTempProject({
+      'game.json': '{ "format": "rose-game/1" }',
+    });
+    const { io } = recordingIo();
+
+    expect(await runBuild(dir, { desktop: true }, io)).toBe(1);
+    expect(vi.mocked(runDesktopExport)).not.toHaveBeenCalled();
+
+    rmSync(dir, { recursive: true, force: true });
+  });
 });

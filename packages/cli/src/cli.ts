@@ -16,7 +16,8 @@ const USAGE = `rose — 通过配置文件生成游戏的 rose CLI
 用法：
   rose check <dir>                   校验项目（清单 / 场景 / 资源 / 剧本编译）
   rose dev <dir> [--port N]          启动开发服务器
-  rose build <dir> [--out-dir DIR]   构建可部署的静态站点（默认 dist/）
+  rose build <dir> [--out-dir DIR] [--desktop]
+                                     构建可部署的静态站点（默认 dist/）；--desktop 追加导出桌面应用（需 Rust 工具链）
   rose new <dir> [--title TITLE]     在空目录创建新项目脚手架
   rose help                          显示本帮助
   rose version                       显示版本号
@@ -121,7 +122,14 @@ export async function runCli(argv: string[], io: CheckIo = consoleIo): Promise<n
     }
     case 'build': {
       const outDir = flags.get('out-dir');
-      return runBuild(dir, typeof outDir === 'string' ? { outDir } : {}, io);
+      return runBuild(
+        dir,
+        {
+          ...(typeof outDir === 'string' ? { outDir } : {}),
+          ...(flags.get('desktop') === true ? { desktop: true } : {}),
+        },
+        io,
+      );
     }
     case 'new': {
       const title = flags.get('title');

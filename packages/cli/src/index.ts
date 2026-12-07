@@ -42,6 +42,20 @@ export { consoleIo, runCheck, type CheckIo, type CheckSummary } from './check';
 export { checkProjectOrReport } from './run';
 export { runDev, startDevServer, type DevOptions } from './dev';
 export { runBuild, type BuildOptions } from './build';
+export {
+  collectBundles,
+  DesktopShellNotFoundError,
+  locateShellTemplate,
+  renderTauriConfig,
+  resolveTauriCli,
+  runDesktopExport,
+  sanitizeIdentifier,
+  slugifyProductName,
+  TauriCliNotFoundError,
+  type DesktopArtifact,
+  type DesktopExportOptions,
+  type TauriConfigPatch,
+} from './desktop';
 export { generatePlaceholderWav, PLACEHOLDER_IMAGE_SVG, type WavOptions } from './media';
 export { runNew, type NewOptions } from './scaffold';
 export { readCliVersion, runCli } from './cli';

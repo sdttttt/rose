@@ -87,6 +87,12 @@ rose build  <dir>   # 构建静态站点到 dist/
 \`\`\`
 `;
 
+const GITIGNORE = `node_modules/
+dist/
+.rose-desktop/
+dist-desktop/
+`;
+
 /** Creates the scaffold. Returns 0 on success, 1 when the target is unusable. */
 export async function runNew(
   projectDir: string,
@@ -114,6 +120,7 @@ export async function runNew(
     ['assets/images/opening.svg', PLACEHOLDER_IMAGE_SVG],
     ['assets/audio/bgm-open.wav', generatePlaceholderWav()],
     ['README.md', README.split('{{TITLE}}').join(title)],
+    ['.gitignore', GITIGNORE],
   ];
   for (const [relative, content] of files) {
     const file = path.join(dir, relative);
