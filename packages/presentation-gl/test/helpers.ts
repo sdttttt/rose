@@ -6,7 +6,16 @@
  * none). Clock/env/cancellation helpers mirror presentation-dom's.
  */
 
-import type { CancellationToken, Clock, EnvPort, ViewportSize } from '@rose/plugin-sdk';
+import { expect } from 'vitest';
+import type {
+  AssetSource,
+  CancellationToken,
+  Clock,
+  EnvPort,
+  ViewportSize,
+} from '@rose/plugin-sdk';
+import { LayerStack } from '@rose/presentation-dom';
+import { GlStage } from '../src/gl/gl-stage';
 import type { ImageLoader, Loaded } from '../src/gl/textures';
 
 export class TestClock implements Clock {
@@ -435,4 +444,98 @@ export class FakeLoader {
 /** Runs pending frame callbacks; animations re-register, so pump a few rounds. */
 export function pump(clock: TestClock, rounds = 3): void {
   for (let round = 0; round < rounds; round += 1) clock.flushFrames();
+}
+
+/** Yields enough microtask turns for texture loads to settle and animations to register. */
+export async function settle(): Promise<void> {
+  await Promise.resolve();
+  await Promise.resolve();
+  await Promise.resolve();
+}
+
+export const GL_ASSETS: AssetSource = {
+  url(assetId: string): string {
+    return `fake://${assetId}`;
+  },
+};
+
+export const IMAGE_4_3: Loaded = { source: {}, width: 800, height: 600 };
+export const IMAGE_3_4: Loaded = { source: {}, width: 600, height: 800 };
+export const GL_DESIGN = { width: 1920, height: 1080 };
+
+export function createStageRoot(): { root: HTMLElement; stage: HTMLElement } {
+  const root = document.createElement('div');
+  const stage = document.createElement('div');
+  root.appendChild(stage);
+  document.body.appendChild(root);
+  return { root, stage };
+}
+
+export interface GlStageRig {
+  stage: GlStage;
+  mock: MockGl;
+  clock: TestClock;
+  env: TestEnv;
+  loader: FakeLoader;
+  canvas: HTMLCanvasElement;
+  layers: LayerStack;
+  root: HTMLElement;
+  stageElement: HTMLElement;
+}
+
+export function createGlStage(reducedMotion = false): GlStageRig {
+  const mock = new MockGl();
+  const clock = new TestClock();
+  const env = new TestEnv();
+  env.reducedMotion = reducedMotion;
+  const { root, stage } = createStageRoot();
+  const layers = new LayerStack(root, stage);
+  const loader = new FakeLoader();
+  const canvas = document.createElement('canvas');
+  const stagePort = new GlStage({
+    layers,
+    assets: GL_ASSETS,
+    clock,
+    env,
+    design: GL_DESIGN,
+    canvas,
+    gl: mock as unknown as WebGL2RenderingContext,
+    loadImage: loader.load,
+  });
+  return { stage: stagePort, mock, clock, env, loader, canvas, layers, root, stageElement: stage };
+}
+
+/** Number of sprites drawn in the most recent frame. */
+export function lastFrameDraws(mock: MockGl): number {
+  let count = 0;
+  for (let i = mock.calls.length - 1; i >= 0; i -= 1) {
+    const call = mock.calls[i];
+    if (!call) break;
+    if (call[0] === 'clear') break;
+    if (call[0] === 'drawArrays') count += 1;
+  }
+  return count;
+}
+
+/** u_rect values of the sprites drawn in the most recent frame, in draw order. */
+export function lastFrameRects(mock: MockGl): number[][] {
+  let start = 0;
+  for (let i = 0; i < mock.calls.length; i += 1) {
+    if (mock.calls[i]?.[0] === 'clear') start = i;
+  }
+  const rects: number[][] = [];
+  for (let i = start; i < mock.calls.length; i += 1) {
+    const call = mock.calls[i];
+    if (call?.[0] === 'uniform' && call[1] === 'u_rect') {
+      rects.push([call[2] as number, call[3] as number, call[4] as number, call[5] as number]);
+    }
+  }
+  return rects;
+}
+
+export function expectRect(actual: number[] | undefined, expected: number[]): void {
+  expect(actual).toHaveLength(expected.length);
+  expected.forEach((value, index) => {
+    expect(actual?.[index]).toBeCloseTo(value, 3);
+  });
 }
