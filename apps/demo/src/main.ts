@@ -14,9 +14,13 @@ import {
   type ExprEngine,
   type Plugin,
 } from '@rose/bootstrap-web';
+import { createGlPresentationFactory } from '@rose/presentation-gl';
 import wasmExprUrl from '@rose/wasm-expr/wasm/expr.wasm?url';
 import { story } from './story';
 import { demoTheme } from './theme';
+
+/** `?renderer=gl` cold-starts the WebGL2 stage (falls back to DOM without WebGL2). */
+const useGlRenderer = new URLSearchParams(window.location.search).get('renderer') === 'gl';
 
 async function main(): Promise<void> {
   const root = document.querySelector<HTMLDivElement>('#app');
@@ -42,6 +46,8 @@ async function main(): Promise<void> {
     console.warn('[demo] WASM expression engine unavailable, using JavaScript.', error);
   }
 
+  console.info('[demo] renderer:', useGlRenderer ? 'webgl2（无 WebGL2 时自动回退 DOM）' : 'dom');
+
   const runtime = createWebRuntime({
     root,
     story,
@@ -49,6 +55,7 @@ async function main(): Promise<void> {
     databaseName: 'rose-demo',
     exprEngine,
     plugins,
+    ...(useGlRenderer ? { presentation: createGlPresentationFactory() } : {}),
   });
 
   function make<K extends keyof HTMLElementTagNameMap>(

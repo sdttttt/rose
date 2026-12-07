@@ -45,6 +45,7 @@ apps/demo
   -> @rose/bootstrap-web
        -> @rose/runtime            -> @rose/plugin-sdk
        -> @rose/presentation-dom   -> @rose/plugin-sdk
+       -> @rose/presentation-gl    -> @rose/plugin-sdk + presentation-dom
        -> @rose/wasm-expr          -> @rose/plugin-sdk + runtime + wasm-web
        -> clock-web / env-web / assets-web / storage-web / audio-web / wasm-web
             -> @rose/plugin-sdk
@@ -53,6 +54,7 @@ apps/demo
 - `plugin-sdk`：宿主无关的契约层，包含端口、Plugin/Service/Command/Hook 类型、存档快照类型与 WASM 桥。
 - `runtime`：无宿主核心，包含编译器、扁平 IR、解释器、插件内核，以及内置的 settings/audio/save/history 插件。
 - `presentation-dom`：唯一负责 DOM 渲染的包，包含舞台、Presenter、输入、默认 UI、主题与 CSS。
+- `presentation-gl`：可选的 WebGL2 舞台。`createGlPresentationFactory()` 产出与 DOM 版同构的 `DomPresentation`（GL canvas 置于层栈之下渲染背景/立绘，文本/UI/fade 仍是 DOM），`canvas.getContext('webgl2')` 失败时自动回退 `DomStage`。经 `createWebRuntime({ presentation })` 启用；测试替身经 `./testing` 子路径导出（不计覆盖率）。
 - `bootstrap-web`：唯一的 Web 组装入口。`createWebRuntime()` 会编译剧本、创建适配器与 `DomPresentation`，再调用 `createRuntime()`；它还包装了 `runtime.destroy()`，确保 runtime 销毁后清理表现层。`titleScreen` 选项提供配置驱动的标题画面（组件在 `presentation-dom`），并接管首次 `runtime.start()`。
 - `cli`：`rose` 命令行。游戏项目 = `game.json`（rose-game/1 清单）+ `story/scenes/*.json` + `assets/`；CLI 拼装 `StorySource` 后复用 runtime 编译器，通过虚拟模块 + Vite 提供 `check`/`dev`/`build`/`new`。清单属于宿主/工具层，永不进入 `StorySource`。详见 `packages/cli/README.md`。
 - `apps/demo` 不应手动拼装适配器；只使用 `bootstrap-web` 暴露的 `createWebRuntime()` 与 `defineStory()`。
@@ -122,7 +124,7 @@ Bun 使用隔离式 workspace 链接：一个包只能 import 自己 `package.js
 
 - 所有提交必须遵循 Conventional Commits，完整说明见 `CONTRIBUTING.md`。
 - 格式：`<type>(<scope>): <subject>`。`type` 限定为 `feat` / `fix` / `docs` / `test` / `refactor` / `perf` / `build` / `ci` / `chore` / `style` / `revert`。
-- `scope` 可选，但必须是 `plugin-sdk`、`runtime`、`presentation-dom`、`bootstrap-web`、各 `*-web`、`demo`、`docs`、`deps`、`repo` 之一。
+- `scope` 可选，但必须是 `plugin-sdk`、`runtime`、`presentation-dom`、`presentation-gl`、`bootstrap-web`、各 `*-web`、`demo`、`docs`、`deps`、`repo` 之一。
 - 提交信息用于 changelog：`!` 或 `BREAKING CHANGE:` 标记破坏性变更。
 - `bun install` 会通过 `prepare` 安装 `.githooks/commit-msg`；提交时由 commitlint 校验，禁止使用 `--no-verify` 绕过。
 - 代码质量仍以 `bun run check` 为门槛；提交信息校验与代码校验相互独立。
@@ -140,5 +142,5 @@ Bun 使用隔离式 workspace 链接：一个包只能 import 自己 `package.js
 
 - `storage-mygo`（bbolt）尚未实现。
 - WASM：`wasm-expr` 提供基于 Rust（`packages/wasm-expr/rust`）的表达式求值引擎，经自定义 JSON ABI（`rose_alloc`/`rose_free`/`rose_eval`）与 `wasm-web` 桥接入，`createRuntime({ exprEngine })` 注入、失败回退 JS。基准结论：微型表达式求值 WASM 全面慢于 JS（边界序列化开销主导），WASM 只适合重计算场景。`wasm/expr.wasm` 产物已提交，无需 Rust 工具链即可使用。
-- V1 明确不包含：文本内联标记、热重载、外部插件动态加载、Canvas/WebGL 特效、存档缩略图、自制 DSL。（开发期调试面板与 `DebugService` 已随 2026-12 的调试设施落地，仅显式启用时打包。）
+- V1 明确不包含：文本内联标记、热重载、外部插件动态加载、WebGL 后期特效（背景/立绘的 WebGL2 渲染已随 `presentation-gl` 可选启用）、存档缩略图、自制 DSL。（开发期调试面板与 `DebugService` 已随 2026-12 的调试设施落地，仅显式启用时打包。）
 - Demo 剧本与资源位于 `apps/demo/src/story` 与 `apps/demo/public/assets`。

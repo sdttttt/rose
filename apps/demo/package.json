@@ -11,6 +11,7 @@
   "dependencies": {
     "@rose/bootstrap-web": "workspace:*",
     "@rose/presentation-dom": "workspace:*",
+    "@rose/presentation-gl": "workspace:*",
     "@rose/wasm-expr": "workspace:*"
   }
 }
