@@ -5,14 +5,19 @@
  * save data. New runs start with an empty history; loads restore the saved one.
  */
 
-import type { HistoryEntry, HistoryService, JsonValue } from '@rose/plugin-sdk';
+import type { Clock, HistoryEntry, HistoryService, JsonValue } from '@rose/plugin-sdk';
 import { HistoryServiceToken, type Plugin } from '@rose/plugin-sdk';
 
 const MAX_ENTRIES = 200;
 
 class HistoryServiceImpl implements HistoryService {
+  private readonly clock: Clock;
   private entries: HistoryEntry[] = [];
   private listeners = new Set<(entries: readonly HistoryEntry[]) => void>();
+
+  constructor(clock: Clock) {
+    this.clock = clock;
+  }
 
   add(entry: HistoryEntry): void {
     this.entries.push(entry);
@@ -59,7 +64,7 @@ class HistoryServiceImpl implements HistoryService {
       .map((item) => ({
         text: item.text as string,
         ...(typeof item.speaker === 'string' ? { speaker: item.speaker } : {}),
-        at: typeof item.at === 'number' ? item.at : Date.now(),
+        at: typeof item.at === 'number' ? item.at : this.clock.now(),
       }));
     this.notify();
   }
@@ -76,7 +81,7 @@ export function createHistoryPlugin(): Plugin {
     id: 'history',
     order: 40,
     setup(context) {
-      service = new HistoryServiceImpl();
+      service = new HistoryServiceImpl(context.host.clock);
       const history = service;
       context.track(context.services.provide(HistoryServiceToken, history));
       context.track(
@@ -86,7 +91,7 @@ export function createHistoryPlugin(): Plugin {
           history.add({
             text: line.text,
             ...(typeof line.speaker === 'string' ? { speaker: line.speaker } : {}),
-            at: typeof line.at === 'number' ? line.at : Date.now(),
+            at: typeof line.at === 'number' ? line.at : context.host.clock.now(),
           });
         }),
       );

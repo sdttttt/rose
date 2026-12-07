@@ -282,6 +282,18 @@ describe('interpreter lifecycle', () => {
     expect(harness.runtime.status).toBe('error');
     expect(errors).toHaveLength(1);
   });
+
+  it('runs long stories whose steps await the presenter', async () => {
+    // 10_001 settled lines: the step guard only counts consecutive
+    // instructions that never await, so a long run finishes normally.
+    const commands = Array.from({ length: 10_001 }, (_, index) => ({
+      op: 'say' as const,
+      text: `line ${index}`,
+    }));
+    const harness = createTestHarness({ story: makeStory('long-run', commands) });
+    await harness.runtime.start();
+    expect(harness.runtime.status).toBe('finished');
+  });
 });
 
 describe('runtime story info', () => {

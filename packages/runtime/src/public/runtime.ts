@@ -46,7 +46,9 @@ import { createSettingsPlugin } from '../plugins/settings/settings-plugin';
 import { RuntimeError } from './errors';
 import type { CreateRuntimeOptions } from './options';
 
-// Guards against stories that loop forever without awaiting anything.
+// Guards against stories that loop forever without awaiting anything. The
+// counter resets whenever the loop settles a pending or awaits a port call,
+// so arbitrarily long runs with real waits are safe.
 const MAX_SYNC_STEPS = 10_000;
 
 function isCompiledStory(story: StoryInput): story is CompiledStory {
@@ -102,6 +104,8 @@ export class Runtime implements RuntimeFacade {
   private state: ExecutionState | null = null;
   private source: CancellationSource | null = null;
   private runPromise: Promise<void> | null = null;
+  /** Tail of the lifecycle queue; setups chain onto it so they cannot interleave. */
+  private lifecycleTail: Promise<unknown> = Promise.resolve();
   private modes: RuntimeModes = { auto: false, skip: false };
   private currentStatus: RuntimeStatus = 'idle';
   private destroyed = false;
@@ -186,47 +190,55 @@ export class Runtime implements RuntimeFacade {
 
   /** Starts a run. The promise resolves when the run ends, not when it begins. */
   async start(sceneId?: string): Promise<void> {
-    await this.ready;
-    this.assertActive();
-    await this.stopInternal();
+    let run!: Promise<void>;
+    await this.enqueueLifecycle(async () => {
+      await this.ready;
+      this.assertActive();
+      await this.stopInternal();
 
-    const scene = sceneId ?? this.compiled.entry;
-    if (!this.compiled.scenes[scene]) {
-      throw new RuntimeError('E_UNKNOWN_SCENE', `Unknown scene: ${scene}`);
-    }
+      const scene = sceneId ?? this.compiled.entry;
+      if (!this.compiled.scenes[scene]) {
+        throw new RuntimeError('E_UNKNOWN_SCENE', `Unknown scene: ${scene}`);
+      }
 
-    this.state = createExecutionState(this.compiled, scene);
-    this.modes = { auto: false, skip: false };
-    this.gate?.reset();
-    this.ports.presenter.setModes(this.modes);
-    this.currentStatus = 'running';
-    this.pluginHost.hooks.emit('story:start', { sceneId: scene, restore: false });
-    this.pluginHost.hooks.emit('scene:enter', { sceneId: scene });
+      this.state = createExecutionState(this.compiled, scene);
+      this.modes = { auto: false, skip: false };
+      this.gate?.reset();
+      this.ports.presenter.setModes(this.modes);
+      this.currentStatus = 'running';
+      this.pluginHost.hooks.emit('story:start', { sceneId: scene, restore: false });
+      this.pluginHost.hooks.emit('scene:enter', { sceneId: scene });
 
-    this.source = new CancellationSource();
-    const token = this.source.token;
-    this.runPromise = this.runLoop(token);
-    return this.runPromise;
+      this.source = new CancellationSource();
+      const token = this.source.token;
+      run = this.runPromise = this.runLoop(token);
+    });
+    return run;
   }
 
-  async stop(): Promise<void> {
-    await this.ready.catch(() => {});
-    await this.stopInternal();
+  stop(): Promise<void> {
+    return this.enqueueLifecycle(async () => {
+      await this.ready.catch(() => {});
+      await this.stopInternal();
+    });
   }
 
   async destroy(): Promise<void> {
     if (this.destroyed) return;
-    // Wait for setup so teardown cannot race with a plugin that is still starting.
-    await this.ready.catch(() => {});
-    if (this.destroyed) return;
-    await this.stopInternal();
-    this.pluginHost.hooks.emit('runtime:destroy');
-    await this.pluginHost.teardown();
-    this.ports.presenter.cancel();
-    this.ports.stage.dispose();
-    this.destroyed = true;
-    this.currentStatus = 'destroyed';
-    this.debugSubscribers.clear();
+    await this.enqueueLifecycle(async () => {
+      if (this.destroyed) return;
+      // Wait for setup so teardown cannot race with a plugin that is still starting.
+      await this.ready.catch(() => {});
+      if (this.destroyed) return;
+      await this.stopInternal();
+      this.pluginHost.hooks.emit('runtime:destroy');
+      await this.pluginHost.teardown();
+      this.ports.presenter.cancel();
+      this.ports.stage.dispose();
+      this.destroyed = true;
+      this.currentStatus = 'destroyed';
+      this.debugSubscribers.clear();
+    });
   }
 
   setModes(patch: Partial<RuntimeModes>): void {
@@ -244,7 +256,7 @@ export class Runtime implements RuntimeFacade {
     return {
       format: 'lp-save',
       schemaVersion: 1,
-      savedAt: Date.now(),
+      savedAt: this.ports.clock.now(),
       story: { ...this.storyInfo },
       execution: this.snapshotExecution(this.state),
       stage: this.ports.stage.capture(),
@@ -385,61 +397,79 @@ export class Runtime implements RuntimeFacade {
 
   /** Validates and applies a save record, then resumes the run. */
   async restore(record: SaveRecordV1): Promise<void> {
-    await this.ready;
-    this.assertActive();
-    if (record.format !== 'lp-save' || record.schemaVersion !== 1) {
-      throw new RuntimeError('E_SAVE_FORMAT', 'Unsupported save format.');
-    }
-    if (record.story.id !== this.compiled.id) {
-      throw new RuntimeError('E_SAVE_STORY', 'This save belongs to another story.');
-    }
-    if (record.story.fingerprint !== this.compiled.fingerprint) {
-      this.logger.warn('Save story fingerprint differs from current story.');
-    }
-    this.validateExecution(record.execution);
+    await this.enqueueLifecycle(async () => {
+      await this.ready;
+      this.assertActive();
+      if (record.format !== 'lp-save' || record.schemaVersion !== 1) {
+        throw new RuntimeError('E_SAVE_FORMAT', 'Unsupported save format.');
+      }
+      if (record.story.id !== this.compiled.id) {
+        throw new RuntimeError('E_SAVE_STORY', 'This save belongs to another story.');
+      }
+      if (record.story.fingerprint !== this.compiled.fingerprint) {
+        this.logger.warn('Save story fingerprint differs from current story.');
+      }
+      this.validateExecution(record.execution);
 
-    await this.stopInternal();
-    this.currentStatus = 'loading';
-    this.pluginHost.hooks.emit('load:before', { storyId: this.compiled.id });
+      await this.stopInternal();
+      this.currentStatus = 'loading';
+      this.pluginHost.hooks.emit('load:before', { storyId: this.compiled.id });
 
-    this.state = {
-      sceneId: record.execution.sceneId,
-      pc: record.execution.pc,
-      callStack: record.execution.callStack.map((entry) => ({ ...entry })),
-      vars: cloneJson(record.execution.vars),
-      usedChoices: [...record.execution.usedChoices],
-      visitedScenes: { ...record.execution.visitedScenes },
-      pending: this.pendingFromSnapshot(record.execution.pending),
-      finished: record.execution.finished,
-    };
-    this.modes = { auto: false, skip: false };
-    this.ports.presenter.setModes(this.modes);
+      this.state = {
+        sceneId: record.execution.sceneId,
+        pc: record.execution.pc,
+        callStack: record.execution.callStack.map((entry) => ({ ...entry })),
+        vars: cloneJson(record.execution.vars),
+        usedChoices: [...record.execution.usedChoices],
+        visitedScenes: { ...record.execution.visitedScenes },
+        pending: this.pendingFromSnapshot(record.execution.pending),
+        finished: record.execution.finished,
+      };
+      this.modes = { auto: false, skip: false };
+      this.ports.presenter.setModes(this.modes);
 
-    await this.ports.stage.apply(record.stage, { instant: true });
-    await this.ports.audio.restore(record.audio);
-    this.pluginHost.restoreSaveData(record.pluginData ?? {});
-    this.pluginHost.hooks.emit('load:after', { storyId: this.compiled.id });
+      await this.ports.stage.apply(record.stage, { instant: true });
+      await this.ports.audio.restore(record.audio);
+      this.pluginHost.restoreSaveData(record.pluginData ?? {});
+      this.pluginHost.hooks.emit('load:after', { storyId: this.compiled.id });
 
-    if (this.state.finished) {
-      this.currentStatus = 'finished';
-      return;
-    }
+      if (this.state.finished) {
+        this.currentStatus = 'finished';
+        return;
+      }
 
-    this.pluginHost.hooks.emit('story:start', {
-      sceneId: this.state.sceneId,
-      restore: true,
+      this.pluginHost.hooks.emit('story:start', {
+        sceneId: this.state.sceneId,
+        restore: true,
+      });
+      this.currentStatus = 'running';
+      this.source = new CancellationSource();
+      const token = this.source.token;
+      this.runPromise = this.runLoop(token);
+      // restore() resolves here per its contract; run errors surface through
+      // the runtime:error hook and status, so silence the duplicate rejection.
+      void this.runPromise.catch(() => {});
     });
-    this.currentStatus = 'running';
-    this.source = new CancellationSource();
-    const token = this.source.token;
-    this.runPromise = this.runLoop(token);
-    void this.runPromise.catch(() => {});
   }
 
   private assertActive(): void {
     if (this.destroyed) {
       throw new RuntimeError('E_DESTROYED', 'Runtime has been destroyed.');
     }
+  }
+
+  /**
+   * Runs one lifecycle setup, queued behind any in-flight one. The slot frees
+   * when the setup settles — runs themselves are never awaited here — so a
+   * queued transition cannot observe or overwrite another's half-applied state.
+   */
+  private enqueueLifecycle<T>(setup: () => Promise<T>): Promise<T> {
+    const queued = this.lifecycleTail.then(setup, setup);
+    this.lifecycleTail = queued.then(
+      () => undefined,
+      () => undefined,
+    );
+    return queued;
   }
 
   /** Cancels the current run and waits until its async work has unwound. */
@@ -476,6 +506,9 @@ export class Runtime implements RuntimeFacade {
       while (!token.aborted && this.state && !this.state.finished) {
         if (this.state.pending) {
           await this.settlePending(token);
+          // Settling awaited the presenter, so the loop yielded: restart the
+          // synchronous-step count.
+          steps = 0;
           continue;
         }
         if (this.gate) {
@@ -483,8 +516,10 @@ export class Runtime implements RuntimeFacade {
           await this.gate.awaitAllowance(point, token);
           if (token.aborted) break;
         }
-        await this.executeNext(token);
-        steps += 1;
+        const synchronous = await this.executeNext(token);
+        // Only instructions that completed without awaiting keep the count
+        // alive; any step that awaits a port gives the loop a yield point.
+        steps = synchronous ? steps + 1 : 0;
         if (steps > MAX_SYNC_STEPS) {
           throw new RuntimeError('E_INFINITE_LOOP', 'Story exceeded the synchronous step limit.');
         }
@@ -563,10 +598,13 @@ export class Runtime implements RuntimeFacade {
     this.currentStatus = 'running';
   }
 
-  /** Executes one instruction. Visual instructions await the stage port. */
-  private async executeNext(token: CancellationToken): Promise<void> {
+  /**
+   * Executes one instruction. Returns whether it completed without awaiting:
+   * visual and plugin instructions await their port, which yields the loop.
+   */
+  private async executeNext(token: CancellationToken): Promise<boolean> {
     const state = this.state;
-    if (!state) return;
+    if (!state) return true;
     const scene = this.compiled.scenes[state.sceneId];
     if (!scene) {
       throw new RuntimeError('E_UNKNOWN_SCENE', `Unknown scene: ${state.sceneId}`);
@@ -578,11 +616,11 @@ export class Runtime implements RuntimeFacade {
       } else {
         state.finished = true;
       }
-      return;
+      return true;
     }
 
     const instruction = scene.instructions[state.pc];
-    if (!instruction) return;
+    if (!instruction) return true;
 
     switch (instruction.op) {
       case 'say': {
@@ -594,14 +632,14 @@ export class Runtime implements RuntimeFacade {
           sceneId: state.sceneId,
           speaker: line.speakerName,
           text: line.text,
-          at: Date.now(),
+          at: this.ports.clock.now(),
         });
         if (line.voice) {
           void this.ports.audio.playVoice(line.voice).catch((error: unknown) => {
             this.logger.warn('Voice playback failed', error);
           });
         }
-        return;
+        return true;
       }
       case 'choice': {
         // Only options that pass `once` and `when` are shown to the player.
@@ -617,7 +655,7 @@ export class Runtime implements RuntimeFacade {
             sceneId: state.sceneId,
             pc: instruction.endPc,
           });
-          return;
+          return true;
         }
         state.pending = {
           kind: 'choice',
@@ -628,17 +666,17 @@ export class Runtime implements RuntimeFacade {
           prompt: instruction.prompt,
           options: options.map((option) => ({ id: option.id, text: option.text })),
         });
-        return;
+        return true;
       }
       case 'wait': {
         state.pc += 1;
         state.pending = { kind: 'wait', remainingMs: instruction.ms };
-        return;
+        return true;
       }
       case 'set': {
         state.vars[instruction.variable] = this.evalExpr(instruction.value, state.vars);
         state.pc += 1;
-        return;
+        return true;
       }
       case 'branch': {
         if (truthy(this.evalExpr(instruction.cond, state.vars))) {
@@ -646,18 +684,18 @@ export class Runtime implements RuntimeFacade {
         } else {
           this.gotoTarget(instruction.elseTarget);
         }
-        return;
+        return true;
       }
       case 'jump': {
         // Jumping to another scene discards pending return addresses.
         if (instruction.target.scene !== state.sceneId) state.callStack = [];
         this.gotoTarget(instruction.target);
-        return;
+        return true;
       }
       case 'call': {
         state.callStack.push({ sceneId: state.sceneId, pc: state.pc + 1 });
         this.gotoTarget(instruction.target);
-        return;
+        return true;
       }
       case 'return': {
         const target = state.callStack.pop();
@@ -666,16 +704,16 @@ export class Runtime implements RuntimeFacade {
         } else {
           this.gotoTarget({ scene: target.sceneId, pc: target.pc });
         }
-        return;
+        return true;
       }
       case 'end': {
         state.finished = true;
-        return;
+        return true;
       }
       case 'bg': {
         state.pc += 1;
         await this.ports.stage.background(instruction.asset, instruction.transition, token);
-        return;
+        return false;
       }
       case 'show': {
         state.pc += 1;
@@ -688,12 +726,12 @@ export class Runtime implements RuntimeFacade {
           },
           token,
         );
-        return;
+        return false;
       }
       case 'hide': {
         state.pc += 1;
         await this.ports.stage.hideCharacter(instruction.slot, instruction.transition, token);
-        return;
+        return false;
       }
       case 'fade': {
         state.pc += 1;
@@ -705,7 +743,7 @@ export class Runtime implements RuntimeFacade {
           },
           token,
         );
-        return;
+        return false;
       }
       case 'command': {
         state.pc += 1;
@@ -713,7 +751,7 @@ export class Runtime implements RuntimeFacade {
         if (!handler) {
           // A missing handler is not fatal; the story keeps going.
           this.logger.warn(`Unknown command at runtime: ${instruction.name}`);
-          return;
+          return true;
         }
         this.pluginHost.hooks.emit('command:before', {
           name: instruction.name,
@@ -724,7 +762,7 @@ export class Runtime implements RuntimeFacade {
           name: instruction.name,
           args: instruction.args,
         });
-        return;
+        return false;
       }
       default: {
         const exhaustive: never = instruction;

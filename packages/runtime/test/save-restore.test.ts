@@ -303,3 +303,38 @@ describe('restore', () => {
     expect(target.runtime.capture().execution.finished).toBe(true);
   });
 });
+
+describe('lifecycle serialization', () => {
+  it('queues start behind an in-flight restore instead of interleaving', async () => {
+    const { record, presenter, running, harness } = await capturePendingSay(pendingStory);
+    presenter.pendingSay?.resolve('advance');
+    await running;
+
+    const errors: unknown[] = [];
+    const starts: Array<{ sceneId: string; restore: boolean }> = [];
+    const offError = harness.runtime.on('runtime:error', (error) => errors.push(error));
+    const offStart = harness.runtime.on('story:start', (payload) => {
+      starts.push(payload as { sceneId: string; restore: boolean });
+    });
+
+    // Issued in the same tick: restore's setup must fully finish (including
+    // its resumed run parking on the restored say) before start's setup runs.
+    const restoring = harness.runtime.restore(record);
+    const starting = harness.runtime.start();
+    await waitFor(() => presenter.says.length === 3 && presenter.pendingSay !== null);
+    presenter.pendingSay?.resolve('advance');
+    await Promise.all([restoring, starting]);
+
+    expect(errors).toHaveLength(0);
+    expect(harness.runtime.status).toBe('finished');
+    // First run, then the restored pending say replayed once, then the fresh
+    // run from the entry scene — one active run loop at any time.
+    expect(presenter.says.map((line) => line.text)).toEqual(['waiting', 'waiting', 'waiting']);
+    expect(starts).toEqual([
+      { sceneId: 'main', restore: true },
+      { sceneId: 'main', restore: false },
+    ]);
+    offError();
+    offStart();
+  });
+});
