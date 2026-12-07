@@ -1,3 +1,5 @@
+/** @jsxImportSource @rose/presentation-dom */
+
 /**
  * Demo entry point.
  *
@@ -58,40 +60,26 @@ async function main(): Promise<void> {
     ...(useGlRenderer ? { presentation: createGlPresentationFactory() } : {}),
   });
 
-  function make<K extends keyof HTMLElementTagNameMap>(
-    tag: K,
-    className: string,
-    text?: string,
-  ): HTMLElementTagNameMap[K] {
-    const element = document.createElement(tag);
-    element.className = className;
-    if (text !== undefined) element.textContent = text;
-    return element;
-  }
-
   // The title screen is plain DOM owned by the demo, not by the runtime.
-  const title = make('div', 'lp-title-screen');
-  const inner = make('div', 'lp-title-inner');
-  const eyebrow = make('p', 'lp-title-eyebrow', '一个关于星星、玫瑰与驯服的短篇');
-  const heading = make('h1', 'lp-title-heading', '小王子');
-  const subtitle = make('p', 'lp-title-subtitle', '星 之 章');
-  const description = make(
-    'p',
-    'lp-title-description',
-    '在沙漠的夜色里，替一位金发的孩子画一只羊。',
+  const startButton = (
+    <button class="lp-title-start" type="button">
+      开始旅程
+    </button>
+  ) as HTMLButtonElement;
+  const errorBox = <p class="lp-title-error" hidden />;
+  const title = (
+    <div class="lp-title-screen">
+      <div class="lp-title-inner">
+        <p class="lp-title-eyebrow">一个关于星星、玫瑰与驯服的短篇</p>
+        <h1 class="lp-title-heading">小王子</h1>
+        <p class="lp-title-subtitle">星 之 章</p>
+        <p class="lp-title-description">在沙漠的夜色里，替一位金发的孩子画一只羊。</p>
+        {startButton}
+        <p class="lp-title-hint">点击开始 · 空格或点击推进对话 · 右上角可自动 / 快进 / 菜单</p>
+        {errorBox}
+      </div>
+    </div>
   );
-  const startButton = make('button', 'lp-title-start', '开始旅程');
-  startButton.type = 'button';
-  const hint = make(
-    'p',
-    'lp-title-hint',
-    '点击开始 · 空格或点击推进对话 · 右上角可自动 / 快进 / 菜单',
-  );
-  const errorBox = make('p', 'lp-title-error');
-  errorBox.hidden = true;
-
-  inner.append(eyebrow, heading, subtitle, description, startButton, hint, errorBox);
-  title.appendChild(inner);
   root.appendChild(title);
 
   startButton.addEventListener('click', () => {
