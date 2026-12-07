@@ -15,7 +15,8 @@ const runtime = createWebRuntime({
   databaseName: 'my-save-db',
 });
 
-void runtime.start();
+// start() resolves when the run ends; errors surface via rejection and the runtime:error hook.
+void runtime.start().catch((error: unknown) => console.error(error));
 ```
 
 ## 主要导出

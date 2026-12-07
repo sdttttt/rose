@@ -88,7 +88,8 @@ CompiledStory（扁平指令、label -> pc、已解析目标、指纹）
 - `ExecutionState` 必须保持可 JSON 序列化。
 - `say`/`choice`/`wait` 写入 `Pending`，由 Presenter 结算；视觉指令会在 await 动画前先提交目标语义状态。
 - 启动/读档/停止统一使用 `CancellationToken`；每次 await 后都要检查 token，防止旧运行写入新状态。
-- `Runtime.start()` 的 Promise 在运行结束（finished/stopped/error）时 resolve，而不是启动时；UI 侧调用时不要 await。`Runtime.restore()` 在恢复完成、启动运行后 resolve。
+- `start` / `restore` / `stop` / `destroy` 的准备阶段经生命周期队列串行化，互相不会交错执行；同步死循环护栏只累计连续未 await 的指令（结算 Pending 或端口调用后清零），长剧本不受 10,000 上限影响。
+- `Runtime.start()` 的 Promise 在运行结束（finished/stopped/error）时 resolve，而不是启动时；UI 侧调用时不要 await。`Runtime.restore()` 在恢复完成、启动运行后 resolve。运行错误统一经 `runtime:error` hook 与 `status: 'error'` 暴露，`start()` 另以 rejection 上抛（`void start()` 必须带 `.catch`）。
 
 ### 插件
 

@@ -16,7 +16,7 @@ CompiledStory (扁平 IR + 诊断 + 指纹)
        WasmBridge                       wasm-web
 ```
 
-`runtime` 与 `plugin-sdk` 使用 `lib: ["ES2022"]`，不包含 DOM 类型；这是“核心无宿主依赖”的第一道约束。浏览器 API 只出现在 `presentation-dom` 和 `*-web` 适配器包中。
+`runtime` 与 `plugin-sdk` 使用 `lib: ["ES2023"]`（核心用到了 `toSorted` 等 ES2023 特性，WebView 宿主的实际上限约为 Chrome 110+ / Safari 16.4+），不包含 DOM 类型；这是“核心无宿主依赖”的第一道约束。浏览器 API 只出现在 `presentation-dom` 和 `*-web` 适配器包中。
 
 ## 剧本与 IR
 
