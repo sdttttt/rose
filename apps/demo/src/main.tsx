@@ -32,7 +32,7 @@ import {
   createVarsExtrasPlugin,
   VARS_EXTRAS_COMMAND_METADATA,
 } from '@rose/avg-plugins';
-import { compileStory } from '@rose/runtime';
+import { compileStory, type CompiledStory } from '@rose/runtime';
 import wasmExprUrl from '@rose/wasm-expr/wasm/expr.wasm?url';
 import { story } from './story';
 import { demoTheme } from './theme';
@@ -49,6 +49,7 @@ function buildRuntime(
   root: HTMLElement,
   plugins: Plugin[],
   exprEngine: ExprEngine | undefined,
+  compiledStory: CompiledStory,
 ): {
   runtime: Runtime;
   renderer: 'webgl2' | 'dom';
@@ -57,7 +58,7 @@ function buildRuntime(
     try {
       const runtime = createWebRuntime({
         root,
-        story,
+        story: compiledStory,
         theme: demoTheme,
         databaseName: 'rose-demo',
         exprEngine,
@@ -73,7 +74,7 @@ function buildRuntime(
   }
   const runtime = createWebRuntime({
     root,
-    story,
+    story: compiledStory,
     theme: demoTheme,
     databaseName: 'rose-demo',
     exprEngine,
@@ -116,9 +117,10 @@ async function main(): Promise<void> {
     console.warn('[demo] WASM expression engine unavailable, using JavaScript.', error);
   }
 
-  // Compile once up front so command-name validation (vars.* metadata)
-  // reports problems to the console even before the run starts.
-  compileStory(story, {
+  // Compile once with plugin command names and args metadata, then hand the
+  // compiled story to createWebRuntime — re-compiling the raw source inside
+  // would reject the plugin commands as unknown.
+  const compiledStory = compileStory(story, {
     customCommands: [
       'vars.random',
       'vars.add',
@@ -130,10 +132,9 @@ async function main(): Promise<void> {
       'fx.flash',
     ],
     commandMetadata: VARS_EXTRAS_COMMAND_METADATA,
-    allowUnknownCommands: true,
   });
 
-  const { runtime, renderer } = buildRuntime(root, plugins, exprEngine);
+  const { runtime, renderer } = buildRuntime(root, plugins, exprEngine, compiledStory);
   console.info('[demo] renderer:', renderer);
 
   // The title screen is plain DOM owned by the demo, not by the runtime.
