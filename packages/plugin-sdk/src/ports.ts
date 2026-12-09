@@ -5,6 +5,7 @@
  * `*-web` packages and are injected by `bootstrap-web` (or by tests).
  */
 
+import { createServiceToken } from './services';
 import type {
   AudioSnapshot,
   CharacterOptions,
@@ -61,6 +62,37 @@ export interface StorageAdapter {
 export interface AssetSource {
   url(assetId: string): string;
 }
+
+/** Progress reported by `AssetLoader.preload`. Counts are monotonic. */
+export interface AssetLoadProgress {
+  /** Assets finished (loaded or failed) so far. */
+  completed: number;
+  /** Total assets in the current request. */
+  total: number;
+  /** The asset id that just finished; check `error` to see how. */
+  assetId: string;
+  /** Null on success, otherwise the failure reason. */
+  error: unknown;
+}
+
+/**
+ * Optional asset preloading contract. Hosts may inject an implementation
+ * (bootstrap-web wires a browser one) so scenes can warm their images and
+ * audio before they are needed. The runtime never requires it; plugins that
+ * need loading screens should `tryGet` and degrade gracefully.
+ */
+export interface AssetLoader {
+  /** Loads every asset id; resolves once all settled (failures included). */
+  preload(
+    assetIds: readonly string[],
+    options?: { onProgress?: (progress: AssetLoadProgress) => void },
+  ): Promise<void>;
+  /** Best-effort release of cached resources; ids may be empty for all. */
+  unload(assetIds?: readonly string[]): void;
+}
+
+/** Service token for the optional loader, so plugins can look it up. */
+export const AssetLoaderToken = createServiceToken<AssetLoader>('assets.loader');
 
 export type AudioBus = 'master' | 'bgm' | 'se' | 'voice';
 

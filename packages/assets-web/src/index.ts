@@ -6,6 +6,8 @@
  * paths are joined to an optional base URL.
  */
 
+export * from './loader';
+
 import type { AssetSource } from '@rose/plugin-sdk';
 
 export interface WebAssetManifest {

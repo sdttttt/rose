@@ -7,12 +7,14 @@
  */
 
 import type {
+  AssetLoader,
   AssetSource,
   AudioBackend,
   Clock,
   EnvPort,
   Logger,
   Plugin,
+  ServiceToken,
   StorageAdapter,
   WasmBridge,
 } from '@rose/plugin-sdk';
@@ -34,9 +36,10 @@ import {
 } from '@rose/presentation-dom';
 import { WebClock } from '@rose/clock-web';
 import { WebEnv } from '@rose/env-web';
-import { WebAssets } from '@rose/assets-web';
+import { WebAssets, WebAssetLoader } from '@rose/assets-web';
 import { IndexedDbStorage } from '@rose/storage-web';
 import { HtmlAudioBackend } from '@rose/audio-web';
+import { AssetLoaderToken } from '@rose/plugin-sdk';
 
 export interface CreateWebRuntimeOptions {
   root: HTMLElement;
@@ -65,6 +68,12 @@ export interface CreateWebRuntimeOptions {
   exprEngine?: ExprEngine;
   logger?: Logger;
   databaseName?: string;
+  /**
+   * Replaces the built-in asset preloader (`WebAssetLoader`). The loader is
+   * published as the `AssetLoaderToken` service; the core never requires it.
+   * Set to `false` to run without one.
+   */
+  assetLoader?: false | ((assets: AssetSource) => AssetLoader);
 }
 
 /** Default logger used when the app does not inject one. */
@@ -129,6 +138,20 @@ export function createWebRuntime(options: CreateWebRuntimeOptions): Runtime {
   if (!disabled.has('default-ui')) plugins.push(createDefaultUiPlugin());
   plugins.push(...(options.plugins ?? []));
 
+  // Optional asset preloader: published as a service so plugins can look it
+  // up (AssetLoaderToken); the core itself never requires preloading.
+  const extraServices: Array<[ServiceToken<unknown>, unknown]> = [
+    [LayerServiceToken, presentation.layers],
+    [InputControlToken, presentation.input],
+  ];
+  if (options.assetLoader !== false) {
+    const loader =
+      typeof options.assetLoader === 'function'
+        ? options.assetLoader(assets)
+        : new WebAssetLoader({ assets });
+    extraServices.push([AssetLoaderToken, loader]);
+  }
+
   runtime = createRuntime({
     story: compiled,
     ports: {
@@ -143,10 +166,7 @@ export function createWebRuntime(options: CreateWebRuntimeOptions): Runtime {
     },
     plugins,
     // DOM-specific services are injected instead of living in the core.
-    extraServices: [
-      [LayerServiceToken, presentation.layers],
-      [InputControlToken, presentation.input],
-    ],
+    extraServices,
     ...(options.disableBuiltins === undefined ? {} : { disableBuiltins: options.disableBuiltins }),
     ...(options.exprEngine === undefined ? {} : { exprEngine: options.exprEngine }),
     logger: options.logger ?? consoleLogger,
@@ -206,8 +226,13 @@ export type {
   PresentationPreferences,
   TitleScreenSpec,
 } from '@rose/presentation-dom';
-export type { Plugin, Logger, SaveService } from '@rose/plugin-sdk';
+export type { Plugin, Logger, SaveService, AssetLoader, AssetLoadProgress } from '@rose/plugin-sdk';
 
-export { SaveServiceToken, SettingsServiceToken, HistoryServiceToken } from '@rose/plugin-sdk';
+export {
+  SaveServiceToken,
+  SettingsServiceToken,
+  HistoryServiceToken,
+  AssetLoaderToken,
+} from '@rose/plugin-sdk';
 export { InputControlToken, LayerServiceToken } from '@rose/presentation-dom';
 export { createWasmExprEngine, WasmExprEngine } from '@rose/wasm-expr';
