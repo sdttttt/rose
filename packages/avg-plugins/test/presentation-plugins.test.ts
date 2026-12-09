@@ -121,6 +121,39 @@ describe('camera plugin', () => {
     void running;
   });
 
+  it('composes camera scale with --lp-scale and restores it on reset', async () => {
+    const layers = new LayerStack(document.createElement('div'), document.createElement('div'));
+    const story = makeStory([
+      { op: 'command', name: 'camera.zoom', args: { scale: 1.18, durationMs: 100 } },
+      { op: 'say', text: 'zoomed' },
+      { op: 'command', name: 'camera.reset', args: { durationMs: 100 } },
+      { op: 'say', text: 'reset' },
+      { op: 'end' },
+    ]);
+    const presenter = new ParkPresenter();
+    const harness = createTestHarness({
+      story,
+      presenter: presenter as never,
+      plugins: [layerProvider(layers, 'lp'), createCameraPlugin()],
+    });
+    await harness.runtime.ready;
+    // Simulate a window that needs a 0.7 fit factor.
+    layers.stage.style.setProperty('--lp-scale', '0.7');
+    const { running, finished } = startWithPump(harness);
+
+    await waitFor(() => presenter.pending !== null);
+    // 1.18 camera scale × 0.7 viewport scale = 0.826.
+    expect(layers.stage.style.transform).toContain('scale(0.826)');
+    presenter.resolvePending();
+
+    await waitFor(() => (harness.presenter as FakePresenter).says.length >= 2);
+    // Reset returns to exactly the viewport factor — not to 1.
+    expect(layers.stage.style.transform).toContain('scale(0.7)');
+    presenter.resolvePending();
+    await finished;
+    void running;
+  });
+
   it('zoom lands on the requested scale', async () => {
     const layers = new LayerStack(document.createElement('div'), document.createElement('div'));
     const story = makeStory([

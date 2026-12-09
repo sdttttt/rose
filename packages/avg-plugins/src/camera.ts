@@ -53,13 +53,33 @@ export function createCameraPlugin(options: CameraOptions = {}): Plugin {
 
   /**
    * Writes the current state as a CSS transform on the stage container.
-   * The stage's own stylesheet centers it with
-   * `transform: translate(-50%, -50%) scale(var(--lp-scale))`, so the base
-   * offsets must be preserved — overwriting them teleports the stage.
+   *
+   * The stage stylesheet is
+   * `transform: translate(-50%, -50%) scale(var(--lp-scale, 1))` — the
+   * -50% offsets center the fixed-size stage and `--lp-scale` is the
+   * viewport fit factor. Both must survive: dropping the offsets teleports
+   * the stage, dropping the var snaps the stage to 100% size and breaks
+   * letterboxing. The camera scale is therefore applied *on top of* the
+   * viewport scale by multiplying the two, and camera x/y are in
+   * already-scaled device pixels.
    */
   function apply(stage: HTMLElement, state: TransformState): void {
     stage.style.transformOrigin = 'center';
-    stage.style.transform = `translate(calc(-50% + ${state.x}px), calc(-50% + ${state.y}px)) scale(${state.scale})`;
+    stage.style.transform =
+      `translate(calc(-50% + ${state.x}px), calc(-50% + ${state.y}px)) ` +
+      `scale(${state.scale * viewportScale(stage)})`;
+  }
+
+  /** Reads the presentation's viewport fit factor (default 1). */
+  function viewportScale(stage: HTMLElement): number {
+    const raw = stage.style.getPropertyValue('--lp-scale');
+    const value = Number(raw);
+    return raw !== '' && Number.isFinite(value) && value > 0 ? value : 1;
+  }
+
+  /** Re-applies the last camera state (used when --lp-scale changes). */
+  function reapply(stage: HTMLElement): void {
+    apply(stage, current(stage));
   }
 
   function current(stage: HTMLElement): TransformState {
@@ -67,8 +87,10 @@ export function createCameraPlugin(options: CameraOptions = {}): Plugin {
     const scale = /scale\(([\d.]+)\)/.exec(existing);
     const translate =
       /translate\(calc\(-50% \+ (-?[\d.]+)px\), calc\(-50% \+ (-?[\d.]+)px\)\)/.exec(existing);
+    const combined = scale ? Number(scale[1]) : 1;
     return {
-      scale: scale ? Number(scale[1]) : 1,
+      // Undo the viewport factor to get back the camera-only scale.
+      scale: viewportScale(stage) > 0 ? combined / viewportScale(stage) : 1,
       x: translate ? Number(translate[1]) : 0,
       y: translate ? Number(translate[2]) : 0,
     };
@@ -79,15 +101,18 @@ export function createCameraPlugin(options: CameraOptions = {}): Plugin {
     order: 63,
     setup(context) {
       layers = context.services.get(LayerServiceToken);
-      void layers;
+      if (!layers) return;
+      const stage = layers.stage;
+
+      // On viewport resize the presentation rewrites --lp-scale; re-apply
+      // the current camera state so the composed transform stays correct.
+      context.track(context.host.env.onResize(() => reapply(stage)));
 
       context.track(
         context.commands.register('camera.shake', async (raw, commandContext) => {
-          if (!layers) return;
           const args = asArgs(raw);
           const intensity = readNumber(args, 'intensity') ?? defaultIntensity;
           const durationMs = readNumber(args, 'durationMs') ?? defaultDuration;
-          const stage = layers.stage;
           const myGeneration = ++generation;
           await animate(
             { durationMs, clock: context.host.clock, token: commandContext.signal },
@@ -110,11 +135,9 @@ export function createCameraPlugin(options: CameraOptions = {}): Plugin {
 
       context.track(
         context.commands.register('camera.zoom', async (raw, commandContext) => {
-          if (!layers) return;
           const args = asArgs(raw);
           const target = readNumber(args, 'scale') ?? 1.15;
           const durationMs = readNumber(args, 'durationMs') ?? defaultDuration;
-          const stage = layers.stage;
           const from = current(stage);
           const myGeneration = ++generation;
           await animate(
@@ -138,12 +161,10 @@ export function createCameraPlugin(options: CameraOptions = {}): Plugin {
 
       context.track(
         context.commands.register('camera.pan', async (raw, commandContext) => {
-          if (!layers) return;
           const args = asArgs(raw);
           const dx = readNumber(args, 'dx') ?? 0;
           const dy = readNumber(args, 'dy') ?? 0;
           const durationMs = readNumber(args, 'durationMs') ?? defaultDuration;
-          const stage = layers.stage;
           const from = current(stage);
           const myGeneration = ++generation;
           await animate(
@@ -167,10 +188,8 @@ export function createCameraPlugin(options: CameraOptions = {}): Plugin {
 
       context.track(
         context.commands.register('camera.reset', async (raw, commandContext) => {
-          if (!layers) return;
           const args = asArgs(raw);
           const durationMs = readNumber(args, 'durationMs') ?? defaultDuration;
-          const stage = layers.stage;
           const from = current(stage);
           const myGeneration = ++generation;
           await animate(
