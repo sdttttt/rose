@@ -47,11 +47,17 @@
     "speaker": "fox",
     "text": "要有耐心。你先离我远一点，坐在草地上，像那样。我用眼角偷偷看你，你什么也不要说。"
   },
+  { "op": "command", "name": "camera.zoom", "args": { "scale": 1.18, "durationMs": 900 } },
   { "op": "say", "speaker": "fox", "text": "语言是误会的根源。然后，你一天一天，坐得离我近一点。" },
   {
     "op": "say",
     "speaker": "narrator",
     "text": "第二天，小王子又来了。第三天也来了。就这样，一天又一天，狐狸熟悉了他的脚步声。"
+  },
+  {
+    "op": "command",
+    "name": "fx.tint",
+    "args": { "color": "#3a2a14", "opacity": 0.22, "durationMs": 900 }
   },
   {
     "op": "say",
@@ -69,6 +75,7 @@
     "text": "我的玫瑰，我给她浇水，替她罩上玻璃罩，为她挡风，听她抱怨，也听她吹嘘。因为她是我的玫瑰。"
   },
   { "op": "say", "speaker": "narrator", "text": "五百朵玫瑰，一朵也没有反驳他。" },
+  { "op": "command", "name": "camera.reset", "args": { "durationMs": 700 } },
   {
     "op": "say",
     "speaker": "fox",
@@ -81,6 +88,7 @@
     "text": "我得到了。是麦田的颜色。还有——我送你一份秘密，作为礼物。"
   },
   { "op": "wait", "ms": 500 },
+  { "op": "command", "name": "fx.clear", "args": { "durationMs": 600 } },
   {
     "op": "say",
     "speaker": "fox",
@@ -97,6 +105,46 @@
     "text": "人们忘记了这条真理，可你不能忘记。你要永远为你驯服的东西负责。你要为你的玫瑰负责。"
   },
   { "op": "say", "speaker": "prince", "text": "我要为我的玫瑰负责……我记住了。" },
+  { "op": "wait", "ms": 300 },
+  { "op": "say", "speaker": "fox", "text": "临别之前，回答我一个问题吧。" },
+  {
+    "op": "choice",
+    "prompt": "狐狸的问题：驯服了彼此之后，分别意味着什么？",
+    "options": [
+      {
+        "id": "wheat",
+        "text": "分开也是收获——我拥有了麦田的颜色",
+        "body": [
+          {
+            "op": "say",
+            "speaker": "fox",
+            "text": "正是这样。你去看看那些麦田，它们是金黄色的，会让我想起你。"
+          },
+          { "op": "command", "name": "vars.add", "args": { "name": "bonds", "amount": 1 } },
+          { "op": "jump", "to": "#secret" }
+        ]
+      },
+      {
+        "id": "sadness",
+        "text": "分开只有悲伤——眼泪就是证明",
+        "body": [
+          {
+            "op": "say",
+            "speaker": "fox",
+            "text": "眼泪也是真的。但你再回头看看那片麦田——它不一样了，对吗？"
+          },
+          { "op": "jump", "to": "#secret" }
+        ]
+      }
+    ]
+  },
+  { "op": "label", "name": "secret" },
+  { "op": "command", "name": "vars.random", "args": { "min": 1, "max": 43, "into": "sunsets" } },
+  {
+    "op": "say",
+    "speaker": "narrator",
+    "text": "狐狸的礼物是一句悄悄话，还有一个只有你们俩知道的数字：四十三，或者别的什么。反正那一天，王子看了很多次日落。"
+  },
   {
     "op": "say",
     "speaker": "prince",

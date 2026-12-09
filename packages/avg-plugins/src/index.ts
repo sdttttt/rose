@@ -7,7 +7,11 @@
  * `createWebRuntime({ plugins })` or `createRuntime({ plugins })`.
  */
 
-export { createVarsExtrasPlugin, type VarsExtrasOptions } from './vars-extras';
+export {
+  createVarsExtrasPlugin,
+  VARS_EXTRAS_COMMAND_METADATA,
+  type VarsExtrasOptions,
+} from './vars-extras';
 export { createSeenTrackerPlugin, SeenServiceToken, type SeenService } from './seen-tracker';
 export { createAutoVoicePlugin, type AutoVoiceOptions } from './auto-voice';
 export { createCameraPlugin, type CameraOptions } from './camera';

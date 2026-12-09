@@ -9,8 +9,10 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@rose/avg-plugins": "workspace:*",
     "@rose/presentation-dom": "workspace:*",
     "@rose/presentation-gl": "workspace:*",
+    "@rose/runtime": "workspace:*",
     "@rose/wasm-expr": "workspace:*",
     "@rose/web": "workspace:*"
   }

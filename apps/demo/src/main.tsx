@@ -3,27 +3,100 @@
 /**
  * Demo entry point.
  *
- * Loads the WASM expression engine when available and falls back to the
- * built-in JavaScript evaluator otherwise, then renders the title screen.
- * The story itself starts only after the button click.
+ * Loads the WASM expression engine when available (falling back to the
+ * built-in JavaScript evaluator otherwise), registers the optional
+ * avg-plugins, and renders the title screen. The story starts only after
+ * the button click.
+ *
+ * `?renderer=gl` cold-starts the WebGL2 stage. Choosing GL is explicit:
+ * without WebGL2 the factory throws GlUnavailableError, and this demo
+ * catches it and retries with the default DOM presentation — the assembly
+ * site owns the fallback decision.
  */
 
 import '@rose/presentation-dom/style.css';
 import './demo.css';
-import { createWebRuntime, createWasmExprEngine, type ExprEngine, type Plugin } from '@rose/web';
-import { createGlPresentationFactory } from '@rose/presentation-gl';
+import {
+  createWebRuntime,
+  createWasmExprEngine,
+  type ExprEngine,
+  type Plugin,
+  type Runtime,
+} from '@rose/web';
+import { createGlPresentationFactory, GlUnavailableError } from '@rose/presentation-gl';
+import {
+  createCameraPlugin,
+  createCinematicPlugin,
+  createScreenEffectsPlugin,
+  createSeenTrackerPlugin,
+  createVarsExtrasPlugin,
+  VARS_EXTRAS_COMMAND_METADATA,
+} from '@rose/avg-plugins';
+import { compileStory } from '@rose/runtime';
 import wasmExprUrl from '@rose/wasm-expr/wasm/expr.wasm?url';
 import { story } from './story';
 import { demoTheme } from './theme';
 
-/** `?renderer=gl` cold-starts the WebGL2 stage (falls back to DOM without WebGL2). */
+/** `?renderer=gl` requests the WebGL2 stage. */
 const useGlRenderer = new URLSearchParams(window.location.search).get('renderer') === 'gl';
+
+/**
+ * Builds the runtime, optionally with the GL presentation. When the GL
+ * factory reports an unavailable WebGL2 context, the retry runs without the
+ * `presentation` option — the default DOM presentation.
+ */
+function buildRuntime(
+  root: HTMLElement,
+  plugins: Plugin[],
+  exprEngine: ExprEngine | undefined,
+): {
+  runtime: Runtime;
+  renderer: 'webgl2' | 'dom';
+} {
+  if (useGlRenderer) {
+    try {
+      const runtime = createWebRuntime({
+        root,
+        story,
+        theme: demoTheme,
+        databaseName: 'rose-demo',
+        exprEngine,
+        plugins,
+        presentation: createGlPresentationFactory(),
+      });
+      return { runtime, renderer: 'webgl2' };
+    } catch (error) {
+      if (!(error instanceof GlUnavailableError)) throw error;
+      console.warn('[demo] WebGL2 unavailable; retrying with the DOM presentation.');
+      root.replaceChildren();
+    }
+  }
+  const runtime = createWebRuntime({
+    root,
+    story,
+    theme: demoTheme,
+    databaseName: 'rose-demo',
+    exprEngine,
+    plugins,
+  });
+  return { runtime, renderer: 'dom' };
+}
 
 async function main(): Promise<void> {
   const root = document.querySelector<HTMLDivElement>('#app');
   if (!root) throw new Error('Missing #app element.');
 
-  const plugins: Plugin[] = [];
+  const plugins: Plugin[] = [
+    // Story-variable helpers (vars.random drives the fox's secret below).
+    createVarsExtrasPlugin(),
+    // Read-state tracking, persisted with saves and exposed as a service.
+    createSeenTrackerPlugin(),
+    // Camera moves and screen effects used by the fox chapter.
+    createCameraPlugin(),
+    createScreenEffectsPlugin(),
+    // Chapter 21 plays without UI chrome (reappears on the next scene).
+    createCinematicPlugin({ scenes: ['fox'] }),
+  ];
   if (import.meta.env.DEV) {
     // Dev-only debug panel and debug service; the subpath dynamic imports
     // let production builds drop both.
@@ -43,17 +116,25 @@ async function main(): Promise<void> {
     console.warn('[demo] WASM expression engine unavailable, using JavaScript.', error);
   }
 
-  console.info('[demo] renderer:', useGlRenderer ? 'webgl2（无 WebGL2 时自动回退 DOM）' : 'dom');
-
-  const runtime = createWebRuntime({
-    root,
-    story,
-    theme: demoTheme,
-    databaseName: 'rose-demo',
-    exprEngine,
-    plugins,
-    ...(useGlRenderer ? { presentation: createGlPresentationFactory() } : {}),
+  // Compile once up front so command-name validation (vars.* metadata)
+  // reports problems to the console even before the run starts.
+  compileStory(story, {
+    customCommands: [
+      'vars.random',
+      'vars.add',
+      'camera.zoom',
+      'camera.reset',
+      'camera.shake',
+      'fx.tint',
+      'fx.clear',
+      'fx.flash',
+    ],
+    commandMetadata: VARS_EXTRAS_COMMAND_METADATA,
+    allowUnknownCommands: true,
   });
+
+  const { runtime, renderer } = buildRuntime(root, plugins, exprEngine);
+  console.info('[demo] renderer:', renderer);
 
   // The title screen is plain DOM owned by the demo, not by the runtime.
   const startButton = (
