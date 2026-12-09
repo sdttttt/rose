@@ -62,7 +62,9 @@ const plugin: Plugin = {
 
 ## 命令（剧本指令扩展）
 
-插件通过 `context.commands.register(name, handler)` 提供剧本可用的指令。剧本侧写 `{ op: 'command', name, args }`，编译期需要 `compileStory(source, { customCommands: [name] })`（或 `allowUnknownCommands`）。内置的 `audio.*` 指令走同一通道。
+插件通过 `context.commands.register(name, handler, metadata?)` 提供剧本可用的指令。剧本侧写 `{ op: 'command', name, args }`，编译期需要 `compileStory(source, { customCommands: [name] })`（或 `allowUnknownCommands`）。内置的 `audio.*` 指令走同一通道。
+
+**编译期参数校验**：`register` 的第三个参数 `CommandMetadata` 可携带 `validateArgs(args, report)` 与 `summary`。编译器（`compileStory` / `checkStory` / `rose check`）接受 `commandMetadata: Record<string, CommandMetadata>` 选项（通常从 `commands.getMetadata(name)` 取自已注册插件）；`validateArgs` 报告的每条问题都会成为 `E_COMMAND_ARGS` 诊断，`path` 精确到 `args` 内部字段。
 
 **命令是原子检查点**：
 
@@ -71,6 +73,21 @@ const plugin: Plugin = {
 - handler 抛错会使整次运行失败（`runtime:error` + `start()` rejection）；
 - 未注册的命令名只产生警告，剧本继续执行；
 - `CommandContext` 提供 `signal`、`vars`（只读视图）、`setVar`、`services`、`stage`、`wait(ms)`。
+
+## 文本变换管线
+
+插件通过 `context.textTransforms.register(transformer)` 在台词进入 Presenter / 历史 / 存档**之前**改写 `DialogueLine`。按注册顺序依次应用；典型用途是 `{var}` 插值、翻译查找、注音、敏感词过滤。
+
+规则：
+
+- transformer 必须同步且廉价（它在解释器指令内运行），重活应放进插件命令；
+- 返回非对象或 `text` 非字符串的结果会被忽略（保持输入行）；抛错只跳过该 transformer，不中断运行；
+- 上下文提供 `sceneId`、`pc` 与只读 `vars`；
+- `say:show` 事件、历史记录与存档中的文本都是变换后的文本。
+
+## 可选服务与端口
+
+**AssetLoader（可选端口）**：`AssetLoaderToken` 服务提供 `preload(assetIds, { onProgress })` 与 `unload(assetIds?)`，用于加载画面与场景预热。`bootstrap-web` 默认注入 `WebAssetLoader`（`@rose/assets-web`）；宿主可用 `assetLoader` 选项替换或传 `false` 关闭。核心从不要求预加载，使用方应 `tryGet(AssetLoaderToken)` 并优雅降级。
 
 ## 服务令牌
 
@@ -96,4 +113,4 @@ const plugin: Plugin = {
 
 - 上述事件名与 payload 形状、`Plugin`/`CommandContext` 字段、公开服务令牌的接口签名：**语义化版本内保持兼容**；新增字段为可选。
 - `apiVersion` 机制：未来若契约破坏性变化，runtime 会升级 `SUPPORTED_PLUGIN_API_VERSION` 并拒绝旧声明，插件作者通过声明新 `apiVersion` 显式迁移。
-- 存档兼容：`SaveRecordV1.schemaVersion` 与故事 `fingerprint` 的校验规则见 `docs/architecture.md`；`pluginData` 内各插件数据的版本管理是插件自己的责任。
+- 存档兼容：`SaveRecordV1.schemaVersion` 与故事 `fingerprint` 的校验规则见 `docs/architecture.md`；`pluginData` 内各插件数据的版本管理是插件自己的责任。宿主级扩展字段 `SaveRecordV1.meta`（缩略图、章节名、备注等）由核心原样保留，解析端必须忽略未知字段。

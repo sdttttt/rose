@@ -103,8 +103,11 @@ CompiledStory（扁平指令、label -> pc、已解析目标、指纹）
 - `PluginContext` 提供 `host` 端口、按插件命名空间隔离的 `storage`、command/hook/service 注册表，以及用于统一注销的 `track()`。
 - `collectSaveData()` / `restoreSaveData()` 负责把插件状态存入 `SaveRecordV1.pluginData`。
 - 事件目录 `RuntimeEventPayloads`（plugin-sdk）是事件名与 payload 的公开契约，由 `packages/runtime/test/event-catalog.test.ts` 固定；新增 emit 必须先入目录并同步 `docs/plugin-contract.md`。
-- 插件命令是原子检查点：handler 在飞期间 `capture()`/`restore()` 抛 `E_COMMAND_IN_FLIGHT`。
+- 插件命令是原子检查点：handler 在飞期间 `capture()`/`restore()` 抛 `E_COMMAND_IN_FLIGHT`。命令可携带 `CommandMetadata`（`validateArgs`/`summary`），编译器经 `commandMetadata` 选项做编译期 args 校验（`E_COMMAND_ARGS`）。
+- 文本变换管线：`PluginContext.textTransforms` 在台词进入 Presenter/历史/存档前按注册顺序改写 `DialogueLine`；变换必须同步且廉价。
 - `Plugin.apiVersion` 只有 `1`；声明其他值会让 PluginHost setup 失败。
+- 可选 `AssetLoader` 端口经 `AssetLoaderToken` 服务暴露；`bootstrap-web` 默认注入 `WebAssetLoader`，宿主可替换或关闭。核心从不依赖它。
+- `SaveRecordV1.meta` 是宿主级扩展字段（缩略图/章节名/备注），核心不读写、原样保留；解析端必须忽略未知字段。
 - 插件作者契约文档：`docs/plugin-contract.md`（改公开扩展点时必须同步更新）。
 - `bootstrap-web` 通过 `extraServices` 注入 `LayerServiceToken` 与 `InputControlToken`；DOM 相关的 UI 服务应保留在 `presentation-dom`。
 
