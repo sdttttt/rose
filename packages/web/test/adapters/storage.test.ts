@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
-import { IndexedDbStorage } from '../src';
+import { IndexedDbStorage } from '../../src/adapters/storage';
 
 function databaseName(): string {
   return `rose-test-${Math.random().toString(36).slice(2)}`;

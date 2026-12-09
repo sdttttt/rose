@@ -7,8 +7,8 @@
  */
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { WebAssetLoader } from '../src/loader';
-import { WebAssets } from '../src';
+import { WebAssetLoader } from '../../src/adapters/asset-loader';
+import { WebAssets } from '../../src/adapters/assets';
 
 const PNG_DATA_URL =
   'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';

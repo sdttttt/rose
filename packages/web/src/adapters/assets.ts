@@ -6,7 +6,7 @@
  * paths are joined to an optional base URL.
  */
 
-export * from './loader';
+export * from './asset-loader';
 
 import type { AssetSource } from '@rose/plugin-sdk';
 

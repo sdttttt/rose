@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { WebEnv } from '../src';
+import { WebEnv } from '../../src/adapters/env';
 
 function setDocumentHidden(hidden: boolean): void {
   Object.defineProperty(document, 'hidden', {

@@ -10,7 +10,6 @@
   },
   "dependencies": {
     "@rose/plugin-sdk": "workspace:*",
-    "@rose/runtime": "workspace:*",
-    "@rose/wasm-web": "workspace:*"
+    "@rose/runtime": "workspace:*"
   }
 }

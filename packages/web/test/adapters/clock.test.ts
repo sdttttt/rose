@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { WebClock } from '../src';
+import { WebClock } from '../../src/adapters/clock';
 
 afterEach(() => {
   vi.useRealTimers();

@@ -34,11 +34,12 @@ import {
   type TitleScreenHandle,
   type TitleScreenSpec,
 } from '@rose/presentation-dom';
-import { WebClock } from '@rose/clock-web';
-import { WebEnv } from '@rose/env-web';
-import { WebAssets, WebAssetLoader } from '@rose/assets-web';
-import { IndexedDbStorage } from '@rose/storage-web';
-import { HtmlAudioBackend } from '@rose/audio-web';
+import { WebClock } from './adapters/clock';
+import { WebEnv } from './adapters/env';
+import { WebAssets } from './adapters/assets';
+import { WebAssetLoader } from './adapters/asset-loader';
+import { IndexedDbStorage } from './adapters/storage';
+import { HtmlAudioBackend } from './adapters/audio';
 import { AssetLoaderToken } from '@rose/plugin-sdk';
 
 export interface CreateWebRuntimeOptions {

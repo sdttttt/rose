@@ -182,17 +182,12 @@ function escapeRegExp(value: string): string {
 
 /** Internal packages the generated entry (and its imports) may reference. */
 const WORKSPACE_PACKAGES = [
-  'assets-web',
-  'audio-web',
   'web',
-  'clock-web',
-  'env-web',
   'plugin-sdk',
+  'presentation-core',
   'presentation-dom',
   'runtime',
-  'storage-web',
   'wasm-expr',
-  'wasm-web',
 ];
 
 interface PackageExports {

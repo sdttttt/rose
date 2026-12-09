@@ -8,7 +8,7 @@
 
 import type { JsonValue, WasmInstance, WasmSource } from '@rose/plugin-sdk';
 import type { Expr, ExprEngine } from '@rose/runtime';
-import { createWebWasmBridge } from '@rose/wasm-web';
+import { createWebWasmBridge } from './bridge/web-bridge';
 
 export class WasmExprEngine implements ExprEngine {
   private constructor(private readonly instance: WasmInstance) {}

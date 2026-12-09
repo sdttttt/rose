@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Clock } from '@rose/plugin-sdk';
-import { HtmlAudioBackend } from '../src';
+import { HtmlAudioBackend } from '../../src/adapters/audio';
 
 class TestClock implements Clock {
   private value = 0;

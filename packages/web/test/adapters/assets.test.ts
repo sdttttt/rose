@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { WebAssets } from '../src';
+import { WebAssets } from '../../src/adapters/assets';
 
 const manifest = {
   images: {

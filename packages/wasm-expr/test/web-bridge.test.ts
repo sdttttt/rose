@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createWebWasmBridge, WebWasmBridge } from '../src';
+import { createWebWasmBridge, WebWasmBridge } from '../src/bridge/web-bridge';
 import { unsupportedWasmBridge, WasmUnsupportedError } from '@rose/plugin-sdk';
 
 const EMPTY_MODULE = new Uint8Array([0x00, 0x61, 0x73, 0x6d, 0x01, 0x00, 0x00, 0x00]).buffer;

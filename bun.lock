@@ -34,20 +34,6 @@
         "@tauri-apps/cli": "^2",
       },
     },
-    "packages/assets-web": {
-      "name": "@rose/assets-web",
-      "version": "0.1.0",
-      "dependencies": {
-        "@rose/plugin-sdk": "workspace:*",
-      },
-    },
-    "packages/audio-web": {
-      "name": "@rose/audio-web",
-      "version": "0.1.0",
-      "dependencies": {
-        "@rose/plugin-sdk": "workspace:*",
-      },
-    },
     "packages/cli": {
       "name": "@rose/cli",
       "version": "0.1.0",
@@ -55,35 +41,15 @@
         "rose": "./src/bin.ts",
       },
       "dependencies": {
-        "@rose/assets-web": "workspace:*",
-        "@rose/audio-web": "workspace:*",
-        "@rose/clock-web": "workspace:*",
-        "@rose/env-web": "workspace:*",
         "@rose/plugin-sdk": "workspace:*",
         "@rose/presentation-dom": "workspace:*",
         "@rose/runtime": "workspace:*",
-        "@rose/storage-web": "workspace:*",
         "@rose/wasm-expr": "workspace:*",
-        "@rose/wasm-web": "workspace:*",
         "@rose/web": "workspace:*",
         "vite": "^8.4.1",
       },
       "devDependencies": {
         "@types/node": "^24.0.0",
-      },
-    },
-    "packages/clock-web": {
-      "name": "@rose/clock-web",
-      "version": "0.1.0",
-      "dependencies": {
-        "@rose/plugin-sdk": "workspace:*",
-      },
-    },
-    "packages/env-web": {
-      "name": "@rose/env-web",
-      "version": "0.1.0",
-      "dependencies": {
-        "@rose/plugin-sdk": "workspace:*",
       },
     },
     "packages/plugin-sdk": {
@@ -121,44 +87,23 @@
         "@rose/plugin-sdk": "workspace:*",
       },
     },
-    "packages/storage-web": {
-      "name": "@rose/storage-web",
-      "version": "0.1.0",
-      "dependencies": {
-        "@rose/plugin-sdk": "workspace:*",
-      },
-    },
     "packages/wasm-expr": {
       "name": "@rose/wasm-expr",
       "version": "0.1.0",
       "dependencies": {
         "@rose/plugin-sdk": "workspace:*",
         "@rose/runtime": "workspace:*",
-        "@rose/wasm-web": "workspace:*",
-      },
-    },
-    "packages/wasm-web": {
-      "name": "@rose/wasm-web",
-      "version": "0.1.0",
-      "dependencies": {
-        "@rose/plugin-sdk": "workspace:*",
       },
     },
     "packages/web": {
       "name": "@rose/web",
       "version": "0.1.0",
       "dependencies": {
-        "@rose/assets-web": "workspace:*",
-        "@rose/audio-web": "workspace:*",
-        "@rose/clock-web": "workspace:*",
-        "@rose/env-web": "workspace:*",
         "@rose/plugin-sdk": "workspace:*",
         "@rose/presentation-dom": "workspace:*",
         "@rose/presentation-gl": "workspace:*",
         "@rose/runtime": "workspace:*",
-        "@rose/storage-web": "workspace:*",
         "@rose/wasm-expr": "workspace:*",
-        "@rose/wasm-web": "workspace:*",
       },
     },
   },
@@ -329,19 +274,11 @@
 
     "@rolldown/pluginutils": ["@rolldown/pluginutils@1.1.1", "https://registry.npmmirror.com/@rolldown/pluginutils/-/pluginutils-1.1.1.tgz", {}, "sha512-glFIJDvLNDtJhT9qrMFWLPbvS+skxgt4L0K8Ei2YtnhPysAJnsI7nyxSJxKj4ADeKX0OLjC4ntRkwpLOoS3rwA=="],
 
-    "@rose/assets-web": ["@rose/assets-web@workspace:packages/assets-web"],
-
-    "@rose/audio-web": ["@rose/audio-web@workspace:packages/audio-web"],
-
     "@rose/cli": ["@rose/cli@workspace:packages/cli"],
-
-    "@rose/clock-web": ["@rose/clock-web@workspace:packages/clock-web"],
 
     "@rose/demo": ["@rose/demo@workspace:apps/demo"],
 
     "@rose/desktop": ["@rose/desktop@workspace:apps/desktop"],
-
-    "@rose/env-web": ["@rose/env-web@workspace:packages/env-web"],
 
     "@rose/plugin-sdk": ["@rose/plugin-sdk@workspace:packages/plugin-sdk"],
 
@@ -353,11 +290,7 @@
 
     "@rose/runtime": ["@rose/runtime@workspace:packages/runtime"],
 
-    "@rose/storage-web": ["@rose/storage-web@workspace:packages/storage-web"],
-
     "@rose/wasm-expr": ["@rose/wasm-expr@workspace:packages/wasm-expr"],
-
-    "@rose/wasm-web": ["@rose/wasm-web@workspace:packages/wasm-web"],
 
     "@rose/web": ["@rose/web@workspace:packages/web"],
 
