@@ -7,6 +7,7 @@
 
 import type { JsonValue } from './json';
 import type { SaveRecordV1 } from './state';
+import type { RuntimeEventName, RuntimeEventPayloads } from './events';
 import type {
   AssetSource,
   AudioBackend,
@@ -85,6 +86,11 @@ export interface RuntimeFacade {
   readonly status: RuntimeStatus;
   readonly story: RuntimeStoryInfo;
   readonly services: ServiceRegistry;
+  /** Typed variant for catalogued events; see `RuntimeEventPayloads`. */
+  on<K extends RuntimeEventName>(
+    event: K,
+    handler: (payload: RuntimeEventPayloads[K]) => void,
+  ): () => void;
   on(event: string, handler: (payload: unknown) => void): () => void;
 }
 
@@ -131,6 +137,11 @@ export interface PluginContext {
 export interface Plugin {
   id: string;
   version?: string;
+  /**
+   * Plugin API contract the plugin was written against. Currently only `1`
+   * exists; `setup()` is skipped entirely and setup fails when a plugin
+   * declares any other value, so hosts never run mismatched plugins.
+   */
   apiVersion?: 1;
   /** Lower numbers set up earlier. Built-ins use 10/20/30/40; UI uses 90. */
   order?: number;

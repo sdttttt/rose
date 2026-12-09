@@ -8,6 +8,7 @@
 export * from './json';
 export * from './state';
 export * from './ports';
+export * from './events';
 export * from './services';
 export * from './commands';
 export * from './hooks';
