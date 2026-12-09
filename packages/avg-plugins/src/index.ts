@@ -13,3 +13,9 @@ export { createAutoVoicePlugin, type AutoVoiceOptions } from './auto-voice';
 export { createCameraPlugin, type CameraOptions } from './camera';
 export { createScreenEffectsPlugin, type ScreenEffectsOptions } from './screen-effects';
 export { createCinematicPlugin, type CinematicOptions } from './cinematic';
+export {
+  createMinigameSlotPlugin,
+  type MinigameSlotOptions,
+  type QuizSpec,
+  type QuizOption,
+} from './minigame-slot';
