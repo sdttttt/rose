@@ -5,7 +5,7 @@
  * are allowed here; `compileStory` flattens them into the runtime IR.
  */
 
-import type { TransitionSpec } from '@rose/plugin-sdk';
+import type { TransitionSpec, CommandMetadata } from '@rose/plugin-sdk';
 
 /**
  * Jump target syntax:
@@ -116,6 +116,12 @@ export interface CompileOptions {
   customCommands?: string[];
   /** Downgrade unknown command names to warnings instead of errors. */
   allowUnknownCommands?: boolean;
+  /**
+   * Command metadata catalog used to validate `command` args at compile
+   * time. Keys are command names; entries usually come from the plugin that
+   * registers the handler (for example via `commands.getMetadata`).
+   */
+  commandMetadata?: Record<string, CommandMetadata>;
 }
 
 /** Identity helper that keeps literal types and editor autocomplete for stories. */

@@ -2,6 +2,9 @@
  * Story command handlers registered by plugins.
  *
  * A compiled `command` instruction looks up its handler by name at runtime.
+ * Handlers may carry metadata: a `validateArgs` function is used by the
+ * compiler (`rose check` / `compileStory`) to reject malformed arguments at
+ * build time instead of discovering them mid-run.
  */
 
 import type { JsonValue } from './json';
@@ -24,8 +27,37 @@ export type CommandHandler<A = JsonValue> = (
   context: CommandContext,
 ) => void | Promise<void>;
 
+/** Compile-time description of a command's arguments. */
+export interface CommandMetadata {
+  /**
+   * Validates one command's `args`. Report problems through the supplied
+   * callback; each report becomes a compiler diagnostic. `path` locates the
+   * problem inside the args object (for example `['amount']`).
+   */
+  validateArgs?(args: JsonValue, report: CommandArgReport): void;
+  /** Optional human-readable summary used by tooling. */
+  summary?: string;
+}
+
+export interface CommandArgReport {
+  /** Reports a problem; `severity` defaults to `error`. */
+  (
+    message: string,
+    options?: { path?: Array<string | number>; severity?: 'error' | 'warning' },
+  ): void;
+}
+
 export interface CommandRegistry {
-  /** Throws when the name is already taken. */
-  register<A = JsonValue>(name: string, handler: CommandHandler<A>): () => void;
+  /**
+   * Registers a handler. The returned function unregisters it again.
+   * Duplicate names throw. Metadata feeds compile-time args validation.
+   */
+  register<A = JsonValue>(
+    name: string,
+    handler: CommandHandler<A>,
+    metadata?: CommandMetadata,
+  ): () => void;
   get(name: string): CommandHandler | undefined;
+  /** Returns the metadata for a command, or undefined for unknown names. */
+  getMetadata(name: string): CommandMetadata | undefined;
 }

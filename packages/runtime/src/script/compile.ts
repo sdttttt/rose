@@ -6,7 +6,7 @@
  * a fingerprint for save compatibility checks.
  */
 
-import { cloneJson, type JsonValue } from '@rose/plugin-sdk';
+import { cloneJson, type CommandArgReport, type JsonValue } from '@rose/plugin-sdk';
 import type {
   AssetManifest,
   CharacterDef,
@@ -609,15 +609,39 @@ function compileInternal(source: StorySource, options: CompileOptions): CompileI
         case 'command': {
           if (typeof command.name !== 'string' || command.name.trim() === '') {
             report('E_COMMAND', 'Plugin command name must be non-empty.', 'error', sceneId, path);
-          } else if (!BUILTIN_COMMANDS.has(command.name) && !customCommands.has(command.name)) {
-            const severity = options.allowUnknownCommands ? 'warning' : 'error';
-            report(
-              options.allowUnknownCommands ? 'W_UNKNOWN_COMMAND' : 'E_UNKNOWN_COMMAND',
-              `Unknown plugin command: ${command.name}`,
-              severity,
-              sceneId,
-              path,
-            );
+          } else {
+            if (!BUILTIN_COMMANDS.has(command.name) && !customCommands.has(command.name)) {
+              const severity = options.allowUnknownCommands ? 'warning' : 'error';
+              report(
+                options.allowUnknownCommands ? 'W_UNKNOWN_COMMAND' : 'E_UNKNOWN_COMMAND',
+                `Unknown plugin command: ${command.name}`,
+                severity,
+                sceneId,
+                path,
+              );
+            }
+            const metadata = options.commandMetadata?.[command.name];
+            if (metadata?.validateArgs) {
+              const rawArgs: unknown = command.args ?? null;
+              const validate: CommandArgReport = (message, reportOptions) => {
+                const argsPath: Array<string | number> = [
+                  ...path,
+                  'args',
+                  ...(reportOptions?.path ?? []),
+                ];
+                report(
+                  'E_COMMAND_ARGS',
+                  `${command.name}: ${message}`,
+                  reportOptions?.severity ?? 'error',
+                  sceneId,
+                  argsPath,
+                );
+              };
+              metadata.validateArgs(
+                (typeof rawArgs === 'object' || rawArgs === null ? rawArgs : null) as JsonValue,
+                validate,
+              );
+            }
           }
           emit({ op: 'command', name: command.name, args: command.args ?? null });
           return;
