@@ -62,7 +62,7 @@ interface ExecutionState {
 
 Web 端由 `IndexedDbStorage` 存储 JSON 字符串，键为 `save:auto` / `save:<slot>`；设置由 settings 插件使用同一 `StorageAdapter` 命名空间持久化。自动存档在进入场景、选择完成、每 5 句台词后调度，并做 debounce 与最小间隔。
 
-## 插件内核
+- 插件内核
 
 ```ts
 interface Plugin {
@@ -79,6 +79,7 @@ interface Plugin {
 - context 记录插件注册的 service / command / hook，统一注销。
 - 插件异常通过 `runtime:error` 上报，不拖垮引擎。
 - 内置插件：settings(10) / audio(20) / save(30) / history(40)；default-ui(90) 由 `presentation-dom` 提供。
+- 事件名、payload 形状、命令检查点语义与公开服务令牌是对插件作者的公开契约，见 `docs/plugin-contract.md`。
 
 ## Web 表现层
 

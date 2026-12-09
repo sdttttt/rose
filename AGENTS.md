@@ -1,6 +1,6 @@
-# CLAUDE.md
+# AGENTS.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+This file provides guidance to AI coding agents when working with code in this repository.
 
 ## 常用命令
 
@@ -102,6 +102,10 @@ CompiledStory（扁平指令、label -> pc、已解析目标、指纹）
 - 可选调试设施：`createDebugPlugin()`（id `debug`，order 50，非默认开启）经内部 side-channel 暴露 `DebugServiceToken`（断点/单步/继续、jumpToLabel、setVar、快照订阅）；`DebugService` 契约在 `plugin-sdk`，闸门与通道是 `runtime` 内部模块。开发期面板在 `presentation-dom` 的 `./debug` 子路径、经 `bootstrap-web` 的 `./debug` 子路径动态加载，宿主应在 `import.meta.env.DEV` 分支中引入二者，保证生产构建不含调试代码。
 - `PluginContext` 提供 `host` 端口、按插件命名空间隔离的 `storage`、command/hook/service 注册表，以及用于统一注销的 `track()`。
 - `collectSaveData()` / `restoreSaveData()` 负责把插件状态存入 `SaveRecordV1.pluginData`。
+- 事件目录 `RuntimeEventPayloads`（plugin-sdk）是事件名与 payload 的公开契约，由 `packages/runtime/test/event-catalog.test.ts` 固定；新增 emit 必须先入目录并同步 `docs/plugin-contract.md`。
+- 插件命令是原子检查点：handler 在飞期间 `capture()`/`restore()` 抛 `E_COMMAND_IN_FLIGHT`。
+- `Plugin.apiVersion` 只有 `1`；声明其他值会让 PluginHost setup 失败。
+- 插件作者契约文档：`docs/plugin-contract.md`（改公开扩展点时必须同步更新）。
 - `bootstrap-web` 通过 `extraServices` 注入 `LayerServiceToken` 与 `InputControlToken`；DOM 相关的 UI 服务应保留在 `presentation-dom`。
 
 ### 存档模型

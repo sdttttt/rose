@@ -1,0 +1,99 @@
+# 插件扩展点契约
+
+本文档是 `@rose/runtime` 与插件作者之间的**公开契约**。列在这里的事件名、payload 形状、服务令牌与生命周期规则是稳定的；未列出的内容（内部模块、side-channel、未文档化的 hook 名）不属于契约，可能在任何版本变化。
+
+类型定义的唯一事实来源是 `@rose/plugin-sdk`：
+
+- 事件目录：`RuntimeEventPayloads`（`src/events.ts`），由 `packages/runtime/test/event-catalog.test.ts` 固定；
+- 插件契约：`Plugin` / `PluginContext`（`src/plugin.ts`）；
+- 命令：`CommandRegistry` / `CommandContext`（`src/commands.ts`）；
+- 服务令牌：`createServiceToken` 与内置令牌（`src/services.ts`）。
+
+## 插件生命周期
+
+```ts
+const plugin: Plugin = {
+  id: 'my-plugin',
+  apiVersion: 1,        // 只允许 1；声明其他值会让 setup 直接失败
+  order: 60,            // 数字越小越先 setup；未声明视为 100
+  setup(context) { ... },
+  teardown() { ... },                    // 逆序调用
+  collectSaveData() { return ... },      // JSON 值，存入 SaveRecordV1.pluginData[id]
+  restoreSaveData(data) { ... },         // 读档时按 id 回放；未知 id 被忽略
+};
+```
+
+规则：
+
+- `setup` 按 `order` 升序串行执行；`teardown` 与 `track()` 注册的清理函数逆序执行。
+- 每个插件有独立的 `context.signal`（teardown 时中止）和命名空间隔离的 `context.storage`（键前缀 `plugin:<id>:`）。
+- 内置插件顺序：settings 10、audio 20、save 30、history 40、debug 50（可选）、default-ui 90（`presentation-dom`）。第三方插件建议用 60–80。
+- `collectSaveData` / `restoreSaveData` 抛错只记日志，不会影响存档流程；但 pluginData 内容必须可 JSON 序列化，并**自带版本号字段**（例如 `{ v: 1, ... }`），runtime 不做 per-plugin 版本迁移。
+- 任何插件 `setup` 失败都会让 runtime 进入 `error` 状态，`runtime.ready` 以 rejection 结束。
+
+## 事件目录
+
+`runtime.on(event, handler)` 与 `context.hooks.on(event, handler)` 对目录内事件提供**类型化 payload**。发射是同步广播：handler 不应阻塞、返回值被忽略、单个 handler 抛错不影响其他 handler、不得修改收到的 payload。
+
+| 事件              | Payload                           | 说明                                         |
+| ----------------- | --------------------------------- | -------------------------------------------- |
+| `runtime:ready`   | `undefined`                       | 所有插件 `setup()` 完成之后                  |
+| `runtime:destroy` | `undefined`                       | teardown 开始前；之后 runtime 不可用         |
+| `runtime:error`   | `unknown`                         | 一次运行失败的错误对象；`start()` 会 rethrow |
+| `story:start`     | `{ sceneId, restore }`            | 一次运行开始；`restore: true` 表示从存档恢复 |
+| `story:end`       | `{ sceneId }`                     | 运行到达 `end` 或入口场景末尾                |
+| `scene:enter`     | `{ sceneId }`                     | 解释器进入场景；读档不触发                   |
+| `scene:exit`      | `{ sceneId }`                     | 跨场景跳转离开场景                           |
+| `say:show`        | `{ sceneId, speaker?, text, at }` | 一句台词即将交给 Presenter                   |
+| `choice:show`     | `{ prompt?, options }`            | 选项即将显示；`when`/`once` 过滤已完成       |
+| `choice:select`   | `{ id, text }`                    | 玩家选中了一个选项                           |
+| `command:before`  | `{ name, args }`                  | 插件命令即将执行；运行阻塞直到完成           |
+| `command:after`   | `{ name, args }`                  | 插件命令成功完成                             |
+| `mode:change`     | `{ auto, skip }`                  | 自动/快进模式变化                            |
+| `load:before`     | `{ storyId }`                     | 存档即将被校验并应用                         |
+| `load:after`      | `{ storyId }`                     | 舞台、音频、插件数据已恢复，运行即将继续     |
+| `save:before`     | `{ slot }`                        | 存档即将写入槽位                             |
+| `save:after`      | `{ slot }`                        | 存档已写入存储                               |
+| `settings:change` | `GameSettings`                    | 设置变化（settings 插件）                    |
+| `debug:paused`    | `{ sceneId, pc }`                 | 调试闸门在断点或单步后暂停（仅 debug 插件）  |
+| `debug:vars`      | `{ name, value }`                 | 调试服务写入变量（仅 debug 插件）            |
+
+未在此表（以及 `RuntimeEventPayloads`）中的事件名不是公开契约。插件可以使用自己的命名空间（如 `my-plugin:tick`），但需自担冲突风险。
+
+## 命令（剧本指令扩展）
+
+插件通过 `context.commands.register(name, handler)` 提供剧本可用的指令。剧本侧写 `{ op: 'command', name, args }`，编译期需要 `compileStory(source, { customCommands: [name] })`（或 `allowUnknownCommands`）。内置的 `audio.*` 指令走同一通道。
+
+**命令是原子检查点**：
+
+- 解释器在调用 handler 前已把 `pc` 越过该指令，handler 完成后才继续；
+- handler 在飞期间，`runtime.capture()` 与 `runtime.restore()` 会抛 `E_COMMAND_IN_FLIGHT`——自动存档同样被挡住（save 插件捕获错误并降级为日志），所以**不要**在 handler 里长时间等待外部 IO 后才设置状态；应先提交状态再等待；
+- handler 抛错会使整次运行失败（`runtime:error` + `start()` rejection）；
+- 未注册的命令名只产生警告，剧本继续执行；
+- `CommandContext` 提供 `signal`、`vars`（只读视图）、`setVar`、`services`、`stage`、`wait(ms)`。
+
+## 服务令牌
+
+插件间通过 `context.services` 共享能力。令牌用 `Symbol.for` 创建，跨包/跨实例同名字符串解析到同一个 symbol。**公开令牌**（`@rose/plugin-sdk` 导出，形态稳定）：
+
+| 令牌                   | 服务                                               |
+| ---------------------- | -------------------------------------------------- |
+| `SaveServiceToken`     | `SaveService`：槽位列表、save/load/remove/saveAuto |
+| `SettingsServiceToken` | `SettingsService`：get/update/subscribe            |
+| `HistoryServiceToken`  | `HistoryService`：list/clear/subscribe             |
+| `DebugServiceToken`    | `DebugService`（仅显式启用 debug 插件时可用）      |
+
+**表现层令牌**（`@rose/presentation-dom` 导出，仅 DOM 宿主存在）：
+
+| 令牌                | 服务                                                                          |
+| ------------------- | ----------------------------------------------------------------------------- |
+| `LayerServiceToken` | 图层栈：内置 `bg/cg/chars/text/choices/ui/transition`，可 `create()` 自定义层 |
+| `InputControlToken` | 临时禁用点击推进（模态框打开时）                                              |
+
+依赖其他插件服务的插件应使用 `tryGet` 并优雅降级（参考 `default-ui`），因为宿主可能 `disableBuiltins`。
+
+## 稳定性承诺
+
+- 上述事件名与 payload 形状、`Plugin`/`CommandContext` 字段、公开服务令牌的接口签名：**语义化版本内保持兼容**；新增字段为可选。
+- `apiVersion` 机制：未来若契约破坏性变化，runtime 会升级 `SUPPORTED_PLUGIN_API_VERSION` 并拒绝旧声明，插件作者通过声明新 `apiVersion` 显式迁移。
+- 存档兼容：`SaveRecordV1.schemaVersion` 与故事 `fingerprint` 的校验规则见 `docs/architecture.md`；`pluginData` 内各插件数据的版本管理是插件自己的责任。
