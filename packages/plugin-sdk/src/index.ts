@@ -11,6 +11,7 @@ export * from './ports';
 export * from './events';
 export * from './services';
 export * from './commands';
+export * from './transform';
 export * from './hooks';
 export * from './plugin';
 export * from './wasm';

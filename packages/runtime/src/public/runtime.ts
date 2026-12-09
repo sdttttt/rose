@@ -645,7 +645,7 @@ export class Runtime implements RuntimeFacade {
       case 'say': {
         // Advance first, then park the run until the presenter settles the line.
         state.pc += 1;
-        const line = this.makeLine(instruction);
+        const line = this.applyTextTransforms(this.makeLine(instruction), state);
         state.pending = { kind: 'say', line, instant: false };
         this.pluginHost.hooks.emit('say:show', {
           sceneId: state.sceneId,
@@ -822,6 +822,16 @@ export class Runtime implements RuntimeFacade {
           }),
       ...(instruction.voice === undefined ? {} : { voice: instruction.voice }),
     };
+  }
+
+  /** Runs plugin text transformers; a failing or empty transform is skipped. */
+  private applyTextTransforms(line: DialogueLine, state: ExecutionState): DialogueLine {
+    if (this.pluginHost.textTransforms === undefined) return line;
+    return this.pluginHost.textTransforms.apply(line, {
+      sceneId: state.sceneId,
+      pc: state.pc,
+      vars: state.vars,
+    });
   }
 
   private commandContext(token: CancellationToken) {

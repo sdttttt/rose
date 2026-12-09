@@ -22,6 +22,7 @@ import { CancellationSource } from '../engine/cancellation';
 import { CommandRegistryImpl } from './commands';
 import { HookRegistryImpl } from './hooks';
 import { ServiceRegistryImpl } from './services';
+import { createTextTransformRegistry, type TextTransformRegistryImpl } from '@rose/plugin-sdk';
 
 interface PluginHostOptions {
   runtime: RuntimeFacade;
@@ -66,6 +67,7 @@ export class PluginHost {
   // Shared registries live for the whole host lifetime.
   readonly services = new ServiceRegistryImpl();
   readonly commands = new CommandRegistryImpl();
+  readonly textTransforms: TextTransformRegistryImpl = createTextTransformRegistry();
   readonly hooks = new HookRegistryImpl((error) => {
     this.options.logger.error('Hook error', error);
   });
@@ -113,6 +115,7 @@ export class PluginHost {
         commands: this.commands,
         hooks: this.hooks,
         services: this.services,
+        textTransforms: this.textTransforms,
         host: this.options.host,
         storage: namespacedStorage(this.options.host.storage, plugin.id),
         signal: source.token,
@@ -159,6 +162,7 @@ export class PluginHost {
     }
     this.services.clear();
     this.commands.clear();
+    this.textTransforms.clear();
     this.hooks.clear();
   }
 

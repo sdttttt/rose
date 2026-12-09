@@ -19,6 +19,7 @@ import type {
 import type { CommandRegistry } from './commands';
 import type { HookRegistry } from './hooks';
 import type { ServiceRegistry } from './services';
+import type { TextTransformRegistry } from './transform';
 import type { WasmBridge } from './wasm';
 
 /**
@@ -124,6 +125,11 @@ export interface PluginContext {
   readonly commands: CommandRegistry;
   readonly hooks: HookRegistry;
   readonly services: ServiceRegistry;
+  /**
+   * Ordered text pipeline: transformers rewrite `DialogueLine`s before they
+   * reach the presenter, history, and saves. See `./transform`.
+   */
+  readonly textTransforms: TextTransformRegistry;
   readonly host: HostServices;
   /** Storage namespaced to this plugin id. */
   readonly storage: StorageAdapter;
