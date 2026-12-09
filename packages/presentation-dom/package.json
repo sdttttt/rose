@@ -14,6 +14,7 @@
     "./jsx-dev-runtime": "./src/dom/jsx-dev-runtime.ts"
   },
   "dependencies": {
-    "@rose/plugin-sdk": "workspace:*"
+    "@rose/plugin-sdk": "workspace:*",
+    "@rose/presentation-core": "workspace:*"
   }
 }

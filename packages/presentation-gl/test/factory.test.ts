@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { DomPresentation, DomStage, LayerStack } from '@rose/presentation-dom';
-import { createGlPresentationFactory, GlStage } from '../src';
+import { LayerStack } from '@rose/presentation-core';
+import { DomPresentation, DomStage } from '@rose/presentation-dom';
+import { createGlPresentationFactory, GlStage, GlUnavailableError } from '../src';
 import { GL_ASSETS, GL_DESIGN, MockGl, pump, TestClock, TestEnv } from './helpers';
 
 afterEach(() => {
@@ -8,7 +9,7 @@ afterEach(() => {
 });
 
 describe('createGlPresentationFactory', () => {
-  it('falls back to the DOM stage and warns when WebGL2 is unavailable', () => {
+  it('throws GlUnavailableError when WebGL2 is unavailable', () => {
     const warnings: string[] = [];
     const factory = createGlPresentationFactory({
       logger: {
@@ -20,18 +21,20 @@ describe('createGlPresentationFactory', () => {
     });
     const root = document.createElement('div');
     document.body.appendChild(root);
-    const presentation = factory({
-      root,
-      clock: new TestClock(),
-      env: new TestEnv(),
-      assets: GL_ASSETS,
-    });
 
-    expect(presentation.stage).toBeInstanceOf(DomStage);
+    // happy-dom cannot create a WebGL2 context, and the GL presentation is
+    // an explicit choice: the factory fails loudly instead of downgrading.
+    expect(() =>
+      factory({
+        root,
+        clock: new TestClock(),
+        env: new TestEnv(),
+        assets: GL_ASSETS,
+      }),
+    ).toThrow(GlUnavailableError);
     expect(warnings).toHaveLength(1);
+    // The stage canvas was never mounted.
     expect(root.querySelector('canvas')).toBeNull();
-    presentation.dispose();
-    expect(root.childNodes).toHaveLength(0);
   });
 });
 
@@ -93,5 +96,23 @@ describe('DomPresentation with a GL stage factory', () => {
     expect(stageElement.firstElementChild?.className).toBe('lp-gl-canvas');
     stage.dispose();
     expect(stageElement.querySelector('canvas')).toBeNull();
+  });
+
+  it('DomStage remains available from presentation-dom for hosts that want it', () => {
+    const root = document.createElement('div');
+    const stageElement = document.createElement('div');
+    root.appendChild(stageElement);
+    document.body.appendChild(root);
+    const layers = new LayerStack(root, stageElement);
+
+    const stage = new DomStage({
+      layers,
+      assets: GL_ASSETS,
+      clock: new TestClock(),
+      env: new TestEnv(),
+      design: GL_DESIGN,
+    });
+    expect(stage.capture()).toEqual({ background: null, characters: {} });
+    stage.dispose();
   });
 });

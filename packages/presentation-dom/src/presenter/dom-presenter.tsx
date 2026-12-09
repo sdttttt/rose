@@ -19,7 +19,7 @@ import type {
 } from '@rose/plugin-sdk';
 import { clear } from '../dom/dom';
 import { InputRouter } from '../input/router';
-import type { LayerService } from '../stage/layers';
+import type { LayerService } from '@rose/presentation-core';
 import { Typewriter } from './typewriter';
 
 export interface PresentationPreferences {

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { DomPresenter } from '../src/presenter/dom-presenter';
-import { LayerStack } from '../src/stage/layers';
+import { LayerStack } from '@rose/presentation-core';
 import { createCancellation, createStageRoot, pointer, TestClock } from './helpers';
 
 function setup(preferences = { textSpeed: 10, autoDelayMs: 500 }) {

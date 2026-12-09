@@ -36,6 +36,7 @@ export default defineConfig({
           name: 'dom',
           environment: 'happy-dom',
           include: [
+            'packages/presentation-core/test/**/*.test.ts',
             'packages/presentation-dom/test/**/*.test.ts',
             'packages/presentation-gl/test/**/*.test.ts',
             'packages/env-web/test/**/*.test.ts',

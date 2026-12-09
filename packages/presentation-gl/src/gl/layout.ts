@@ -8,8 +8,8 @@
  *   their slot anchor, like `.lp-character` / `.lp-character-image`.
  */
 
-import type { DesignSize } from '@rose/presentation-dom';
-import { characterAnchor } from '@rose/presentation-dom';
+import type { DesignSize } from '@rose/presentation-core';
+import { characterAnchor } from '@rose/presentation-core';
 import type { CharacterSnapshot } from '@rose/plugin-sdk';
 
 /** Same ratio as the `height: 84%` of `.lp-character` in runtime.css. */

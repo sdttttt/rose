@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { AssetSource } from '@rose/plugin-sdk';
 import { DomStage } from '../src/stage/stage';
-import { LayerStack } from '../src/stage/layers';
+import { LayerStack } from '@rose/presentation-core';
 import { createStageRoot, TestClock, TestEnv } from './helpers';
 
 const assets: AssetSource = {

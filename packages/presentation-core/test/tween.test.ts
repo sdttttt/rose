@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { animate, easeOutCubic, linear } from '../src/dom/tween';
+import { animate, easeOutCubic, linear } from '../src/tween';
 import { createCancellation, TestClock } from './helpers';
 
 describe('easing', () => {

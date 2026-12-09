@@ -4,7 +4,7 @@
  * texture multiplied by a tint, so no second program is needed.
  */
 
-import type { DesignSize } from '@rose/presentation-dom';
+import type { DesignSize } from '@rose/presentation-core';
 import type { Rect } from './layout';
 
 export interface SpriteDraw {

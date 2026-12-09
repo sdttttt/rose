@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { DomStage, LayerStack } from '@rose/presentation-dom';
+import { LayerStack } from '@rose/presentation-core';
+import { DomStage } from '@rose/presentation-dom';
 import type { StageSnapshot } from '@rose/plugin-sdk';
 import {
   createGlStage,

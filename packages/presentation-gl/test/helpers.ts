@@ -13,7 +13,7 @@ import type {
   EnvPort,
   ViewportSize,
 } from '@rose/plugin-sdk';
-import { LayerStack } from '@rose/presentation-dom';
+import { LayerStack } from '@rose/presentation-core';
 import { GlStage } from '../src/gl/gl-stage';
 import type { Loaded } from '../src/gl/textures';
 import { FakeLoader, MockGl } from '../src/testing';

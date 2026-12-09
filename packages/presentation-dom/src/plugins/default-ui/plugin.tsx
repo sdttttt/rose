@@ -12,7 +12,7 @@ import type { GameSettings, Plugin, RuntimeModes, SaveSlotInfo } from '@rose/plu
 import { HistoryServiceToken, SaveServiceToken, SettingsServiceToken } from '@rose/plugin-sdk';
 import { clear } from '../../dom/dom';
 import { InputControlToken } from '../../input/service';
-import { LayerServiceToken } from '../../stage/layers';
+import { LayerServiceToken } from '@rose/presentation-core';
 
 type TabKey = 'save' | 'settings' | 'history';
 

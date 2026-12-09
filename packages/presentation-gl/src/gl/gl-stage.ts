@@ -16,8 +16,8 @@ import type {
   StageSnapshot,
   TransitionSpec,
 } from '@rose/plugin-sdk';
-import { computeStageScale, type StageFactoryDeps } from '@rose/presentation-dom';
-import { animate } from '@rose/presentation-dom';
+import type { StageFactoryDeps } from '@rose/presentation-core';
+import { animate, computeStageScale } from '@rose/presentation-core';
 import { backgroundDrawRect, characterDrawRect } from './layout';
 import type { SpriteDraw } from './renderer';
 import { GlRenderer } from './renderer';

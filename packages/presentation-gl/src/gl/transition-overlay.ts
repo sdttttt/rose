@@ -7,7 +7,7 @@
  */
 
 import type { CancellationToken, Clock, EnvPort, FadeOptions } from '@rose/plugin-sdk';
-import { animate } from '@rose/presentation-dom';
+import { animate } from '@rose/presentation-core';
 
 export class TransitionOverlay {
   private generation = 0;

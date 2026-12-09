@@ -23,15 +23,15 @@ const glStory = defineStory({
   },
 });
 
-const fallbackStory = defineStory({
+const glThrowStory = defineStory({
   format: 'lp-story-source',
-  id: 'bootstrap-gl-fallback',
+  id: 'bootstrap-gl-throw',
   version: 1,
-  title: 'Bootstrap GL Fallback',
+  title: 'Bootstrap GL Throw',
   entry: 'main',
   scenes: {
     main: {
-      commands: [{ op: 'say', text: 'dom fallback' }, { op: 'end' }],
+      commands: [{ op: 'say', text: 'never starts' }, { op: 'end' }],
     },
   },
 });
@@ -128,19 +128,56 @@ describe('createWebRuntime with a GL presentation', () => {
     expect(root.querySelector('canvas')).toBeNull();
   });
 
-  it('falls back to the DOM stage when WebGL2 is unavailable', async () => {
+  it('fails loudly when the GL presentation is chosen without WebGL2', async () => {
     const root = createRoot();
-    const runtime = createWebRuntime({
-      root,
-      story: fallbackStory,
-      clock: new FakeClock(),
-      storage: new MemoryStorage(),
-      audio: new FakeAudio(),
-      presentation: createGlPresentationFactory(),
-    });
 
-    // happy-dom cannot create a WebGL2 context, so the factory fell back.
+    // happy-dom cannot create a WebGL2 context. The GL presentation is an
+    // explicit choice with no silent downgrade: createWebRuntime throws
+    // GlUnavailableError before any story starts.
+    const GlUnavailableError = (await import('@rose/presentation-gl')).GlUnavailableError;
+    expect(() =>
+      createWebRuntime({
+        root,
+        story: glThrowStory,
+        clock: new FakeClock(),
+        storage: new MemoryStorage(),
+        audio: new FakeAudio(),
+        presentation: createGlPresentationFactory(),
+      }),
+    ).toThrow(GlUnavailableError);
     expect(root.querySelector('canvas')).toBeNull();
+  });
+
+  it('hosts can catch the GL failure and retry with the default presentation', async () => {
+    const root = createRoot();
+
+    let presentation;
+    try {
+      presentation = createGlPresentationFactory();
+    } catch {
+      // Never thrown at factory-creation time; the probe runs inside.
+    }
+    let runtime;
+    try {
+      runtime = createWebRuntime({
+        root,
+        story: glThrowStory,
+        clock: new FakeClock(),
+        storage: new MemoryStorage(),
+        audio: new FakeAudio(),
+        presentation: presentation ?? createGlPresentationFactory(),
+      });
+    } catch (error) {
+      // Assembly-site fallback: rebuild with the default DOM presentation.
+      runtime = createWebRuntime({
+        root,
+        story: glThrowStory,
+        clock: new FakeClock(),
+        storage: new MemoryStorage(),
+        audio: new FakeAudio(),
+      });
+      expect((error as Error).name).toBe('GlUnavailableError');
+    }
 
     const running = runtime.start();
     await waitFor(() => {
@@ -151,7 +188,7 @@ describe('createWebRuntime with a GL presentation', () => {
     if (!viewport) throw new Error('missing viewport');
     pointer(viewport);
     await waitFor(
-      () => root.querySelector<HTMLElement>('.lp-text')?.textContent === 'dom fallback',
+      () => root.querySelector<HTMLElement>('.lp-text')?.textContent === 'never starts',
     );
     pointer(viewport);
     await running;
@@ -160,5 +197,6 @@ describe('createWebRuntime with a GL presentation', () => {
     expect(runtime.capture().stage.background).toBeNull();
     await runtime.destroy();
     expect(runtime.status).toBe('destroyed');
+    expect(root.querySelector('canvas')).toBeNull();
   });
 });

@@ -4,23 +4,16 @@
  */
 
 import type { AssetSource, Clock, EnvPort, StagePort } from '@rose/plugin-sdk';
+import type { DesignSize, StageFactoryDeps } from '@rose/presentation-core';
+import { computeStageScale, LayerStack } from '@rose/presentation-core';
 import { el } from './dom/dom';
 import type { InputControl } from './input/service';
 import type { PresentationPreferences } from './presenter/dom-presenter';
 import { DomPresenter } from './presenter/dom-presenter';
-import { computeStageScale, type DesignSize } from './stage/layout';
-import { LayerStack, type LayerService } from './stage/layers';
 import { DomStage } from './stage/stage';
 import { applyTheme, type ThemeTokens } from './theme';
 
-/** Dependencies handed to a stage factory; `design` is already resolved to its default. */
-export interface StageFactoryDeps {
-  layers: LayerService;
-  assets: AssetSource;
-  clock: Clock;
-  env: EnvPort;
-  design: DesignSize;
-}
+export type { StageFactoryDeps } from '@rose/presentation-core';
 
 /** Creates the visual stage. The default implementation is the DOM stage. */
 export type StageFactory = (deps: StageFactoryDeps) => StagePort;
@@ -66,7 +59,17 @@ export class DomPresentation {
       env: options.env,
       design,
     };
-    this.stage = options.stageFactory ? options.stageFactory(stageDeps) : new DomStage(stageDeps);
+    let stage: StagePort;
+    try {
+      stage = options.stageFactory ? options.stageFactory(stageDeps) : new DomStage(stageDeps);
+    } catch (error) {
+      // A failing stage factory (for example a GL presentation without a
+      // WebGL2 context) must not leave a half-mounted presentation behind.
+      // The presenter does not exist yet — only the mounted containers do.
+      this.viewport.remove();
+      throw error;
+    }
+    this.stage = stage;
     this.presenter = new DomPresenter({
       layers: this.layers,
       clock: options.clock,

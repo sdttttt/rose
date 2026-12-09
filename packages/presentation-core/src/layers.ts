@@ -6,7 +6,6 @@
  */
 
 import { createServiceToken } from '@rose/plugin-sdk';
-import { el } from '../dom/dom';
 
 export type LayerName = 'bg' | 'cg' | 'chars' | 'text' | 'choices' | 'ui' | 'transition';
 
@@ -71,10 +70,9 @@ export class LayerStack implements LayerService {
   }
 
   private createLayer(name: string, zIndex: number, interactive: boolean): HTMLElement {
-    const element = el('div', {
-      className: interactive ? 'lp-layer lp-layer-interactive' : 'lp-layer',
-      dataset: { layer: name },
-    });
+    const element = document.createElement('div');
+    element.className = interactive ? 'lp-layer lp-layer-interactive' : 'lp-layer';
+    element.dataset.layer = name;
     element.style.zIndex = String(zIndex);
     this.stage.appendChild(element);
     return element;

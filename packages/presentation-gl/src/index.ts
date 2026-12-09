@@ -8,6 +8,7 @@ export { createStageCanvas, detectWebGL2 } from './gl/webgl';
 export { GlStage, type GlStageOptions } from './gl/gl-stage';
 export {
   createGlPresentationFactory,
+  GlUnavailableError,
   type GlPresentationFactory,
   type GlPresentationFactoryOptions,
 } from './gl/factory';

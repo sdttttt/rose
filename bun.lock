@@ -107,11 +107,19 @@
       "name": "@rose/plugin-sdk",
       "version": "0.1.0",
     },
+    "packages/presentation-core": {
+      "name": "@rose/presentation-core",
+      "version": "0.1.0",
+      "dependencies": {
+        "@rose/plugin-sdk": "workspace:*",
+      },
+    },
     "packages/presentation-dom": {
       "name": "@rose/presentation-dom",
       "version": "0.1.0",
       "dependencies": {
         "@rose/plugin-sdk": "workspace:*",
+        "@rose/presentation-core": "workspace:*",
       },
     },
     "packages/presentation-gl": {
@@ -119,6 +127,7 @@
       "version": "0.1.0",
       "dependencies": {
         "@rose/plugin-sdk": "workspace:*",
+        "@rose/presentation-core": "workspace:*",
         "@rose/presentation-dom": "workspace:*",
       },
     },
@@ -337,6 +346,8 @@
     "@rose/env-web": ["@rose/env-web@workspace:packages/env-web"],
 
     "@rose/plugin-sdk": ["@rose/plugin-sdk@workspace:packages/plugin-sdk"],
+
+    "@rose/presentation-core": ["@rose/presentation-core@workspace:packages/presentation-core"],
 
     "@rose/presentation-dom": ["@rose/presentation-dom@workspace:packages/presentation-dom"],
 

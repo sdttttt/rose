@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LayerStack } from '../src/stage/layers';
+import { LayerStack } from '../src/layers';
 import { createStageRoot } from './helpers';
 
 describe('LayerStack', () => {
