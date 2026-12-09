@@ -70,6 +70,7 @@ const plugin: Plugin = {
 
 - 解释器在调用 handler 前已把 `pc` 越过该指令，handler 完成后才继续；
 - handler 在飞期间，`runtime.capture()` 与 `runtime.restore()` 会抛 `E_COMMAND_IN_FLIGHT`——自动存档同样被挡住（save 插件捕获错误并降级为日志），所以**不要**在 handler 里长时间等待外部 IO 后才设置状态；应先提交状态再等待；
+- **handler 必须响应取消信号**：run loop 会 await handler 的 Promise，而 `stopInternal()` 又会等 run loop 结束。一个只 await 自有 deferred、不监听 `commandContext.signal` 的 handler（例如等待玩家输入的交互命令）会让 `runtime.destroy()`/`stop()` **永久挂起**。交互类命令必须在 `signal.onAbort(...)` 里清理 UI 并 resolve；实测案例见 `@rose/avg-plugins` 的 `game.quiz`；
 - handler 抛错会使整次运行失败（`runtime:error` + `start()` rejection）；
 - 未注册的命令名只产生警告，剧本继续执行；
 - `CommandContext` 提供 `signal`、`vars`（只读视图）、`setVar`、`services`、`stage`、`wait(ms)`。
