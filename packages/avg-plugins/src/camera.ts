@@ -51,16 +51,22 @@ export function createCameraPlugin(options: CameraOptions = {}): Plugin {
     return typeof raw === 'object' && raw !== null ? (raw as Record<string, JsonValue>) : {};
   }
 
-  /** Writes the current state as a CSS transform on the stage container. */
+  /**
+   * Writes the current state as a CSS transform on the stage container.
+   * The stage's own stylesheet centers it with
+   * `transform: translate(-50%, -50%) scale(var(--lp-scale))`, so the base
+   * offsets must be preserved — overwriting them teleports the stage.
+   */
   function apply(stage: HTMLElement, state: TransformState): void {
     stage.style.transformOrigin = 'center';
-    stage.style.transform = `translate(${state.x}px, ${state.y}px) scale(${state.scale})`;
+    stage.style.transform = `translate(calc(-50% + ${state.x}px), calc(-50% + ${state.y}px)) scale(${state.scale})`;
   }
 
   function current(stage: HTMLElement): TransformState {
     const existing = stage.style.transform;
     const scale = /scale\(([\d.]+)\)/.exec(existing);
-    const translate = /translate\((-?[\d.]+)px, (-?[\d.]+)px\)/.exec(existing);
+    const translate =
+      /translate\(calc\(-50% \+ (-?[\d.]+)px\), calc\(-50% \+ (-?[\d.]+)px\)\)/.exec(existing);
     return {
       scale: scale ? Number(scale[1]) : 1,
       x: translate ? Number(translate[1]) : 0,
@@ -95,7 +101,8 @@ export function createCameraPlugin(options: CameraOptions = {}): Plugin {
             },
           );
           if (myGeneration === generation) {
-            // Land exactly on the pre-shake translate to avoid drift.
+            // Land exactly back on identity to avoid drift (the CSS class
+            // supplies the centering offsets).
             apply(stage, { scale: 1, x: 0, y: 0 });
           }
         }),

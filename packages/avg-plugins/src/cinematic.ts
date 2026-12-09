@@ -34,7 +34,8 @@ export function createCinematicPlugin(options: CinematicOptions = {}): Plugin {
     if (!layers || uiVisible === visible) return;
     uiVisible = visible;
     layers.get('ui').hidden = !visible;
-    layers.get('choices').hidden = !visible;
+    // The choices layer stays visible: choices are player interaction, not
+    // UI chrome — a cinematic scene can still ask a question.
   };
 
   return {

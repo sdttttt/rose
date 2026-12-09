@@ -1,9 +1,7 @@
 /**
- * Batch-2 presentation plugin tests (camera, screen-effects, cinematic).
- *
- * The plugins' commands await `animate()` tweens driven by the harness
- * FakeClock's frame callbacks, so tests must pump frames *while* the run is
- * in flight (flushing before awaiting would deadlock the run loop).
+ * Camera/centering regression tests live beside the batch-2 suite: the
+ * stage stylesheet centers `.lp-stage` with translate(-50%,-50%), and the
+ * camera transform must preserve those offsets.
  *
  * @vitest-environment happy-dom
  */
@@ -93,6 +91,34 @@ describe('camera plugin', () => {
 
     // Both tweens completed: back to identity.
     expect(layers.stage.style.transform).toContain('scale(1)');
+  });
+
+  it('preserves the stage centering offsets while zoomed', async () => {
+    const layers = new LayerStack(document.createElement('div'), document.createElement('div'));
+    const story = makeStory([
+      { op: 'command', name: 'camera.zoom', args: { scale: 1.5, durationMs: 100 } },
+      { op: 'say', text: 'zoomed' },
+      { op: 'end' },
+    ]);
+    const harness = createTestHarness({
+      story,
+      plugins: [layerProvider(layers, 'lp'), createCameraPlugin()],
+    });
+    await harness.runtime.ready;
+    const { running, finished } = startWithPump(harness);
+    // Wait until the say is pending, i.e. the zoom command settled.
+    for (let i = 0; i < 200 && (harness.presenter as FakePresenter).says.length === 0; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+    const transform = layers.stage.style.transform;
+    // The stylesheet centers the stage with translate(-50%,-50%); the
+    // camera's translate must keep those offsets or the stage teleports.
+    expect(transform).toContain('calc(-50% + 0px)');
+    expect(transform).toContain('scale(1.5)');
+    (harness.presenter as FakePresenter).says.length = 0;
+    harness.clock.flushFrames();
+    await finished;
+    void running;
   });
 
   it('zoom lands on the requested scale', async () => {
