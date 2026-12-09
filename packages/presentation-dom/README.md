@@ -4,9 +4,9 @@
 
 ## 主要导出
 
-- `DomPresentation`：创建视口、缩放舞台、层栈与输入控制；由 `bootstrap-web` 组装。
+- `DomPresentation`：创建视口、缩放舞台、层栈与输入控制；由 `@rose/web` 组装。
 - `createDefaultUiPlugin()`（order 90）：快捷栏（自动 / 快进 / 菜单）、存档 / 设置 / 历史弹窗与 toast。
-- `createTitleScreen()`：配置驱动的标题画面（`bootstrap-web` 的 `titleScreen` 选项基于它）。
+- `createTitleScreen()`：配置驱动的标题画面（`@rose/web` 的 `titleScreen` 选项基于它）。
 - `ThemeTokens` / `applyTheme()`：主题 token，以 CSS 变量写入舞台。
 - 样式：`import '@rose/presentation-dom/style.css'`。
 

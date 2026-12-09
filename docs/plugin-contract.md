@@ -87,7 +87,7 @@ const plugin: Plugin = {
 
 ## 可选服务与端口
 
-**AssetLoader（可选端口）**：`AssetLoaderToken` 服务提供 `preload(assetIds, { onProgress })` 与 `unload(assetIds?)`，用于加载画面与场景预热。`bootstrap-web` 默认注入 `WebAssetLoader`（`@rose/assets-web`）；宿主可用 `assetLoader` 选项替换或传 `false` 关闭。核心从不要求预加载，使用方应 `tryGet(AssetLoaderToken)` 并优雅降级。
+**AssetLoader（可选端口）**：`AssetLoaderToken` 服务提供 `preload(assetIds, { onProgress })` 与 `unload(assetIds?)`，用于加载画面与场景预热。`@rose/web` 默认注入 `WebAssetLoader`（`@rose/assets-web`）；宿主可用 `assetLoader` 选项替换或传 `false` 关闭。核心从不要求预加载，使用方应 `tryGet(AssetLoaderToken)` 并优雅降级。
 
 ## 服务令牌
 

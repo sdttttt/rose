@@ -42,7 +42,7 @@ export default defineConfig({
             'packages/env-web/test/**/*.test.ts',
             'packages/audio-web/test/**/*.test.ts',
             'packages/assets-web/test/**/*.test.ts',
-            'packages/bootstrap-web/test/**/*.test.ts',
+            'packages/web/test/**/*.test.ts',
           ],
         },
       },

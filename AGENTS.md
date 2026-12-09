@@ -45,8 +45,8 @@ Monorepo 依赖方向（从左到右）：
 apps/demo
   -> @rose/web
        -> @rose/runtime            -> @rose/plugin-sdk
-       -> @rose/presentation-dom   -> @rose/plugin-sdk
-       -> @rose/presentation-gl    -> @rose/plugin-sdk + presentation-dom
+       -> @rose/presentation-dom   -> @rose/plugin-sdk + @rose/presentation-core -> @rose/plugin-sdk
+       -> @rose/presentation-gl    -> @rose/plugin-sdk + @rose/presentation-core + presentation-dom（仅 factory 组装点）
        -> @rose/wasm-expr          -> @rose/plugin-sdk + runtime + wasm-web
        -> clock-web / env-web / assets-web / storage-web / audio-web / wasm-web
             -> @rose/plugin-sdk
@@ -54,14 +54,15 @@ apps/demo
 apps/desktop（Tauri 2 桌面壳，无 @rose 依赖；打包 demo 构建产物或任意 rose build 输出）
 ```
 
-- `plugin-sdk`：宿主无关的契约层，包含端口、Plugin/Service/Command/Hook 类型、存档快照类型与 WASM 桥。
+- `plugin-sdk`：宿主无关的契约层，包含端口、Plugin/Service/Command/Hook 类型、事件目录、存档快照类型与 WASM 桥。
 - `runtime`：无宿主核心，包含编译器、扁平 IR、解释器、插件内核，以及内置的 settings/audio/save/history 插件。
-- `presentation-dom`：唯一负责 DOM 渲染的包，包含舞台、Presenter、输入、默认 UI、主题与 CSS。
-- `presentation-gl`：可选的 WebGL2 舞台。`createGlPresentationFactory()` 产出与 DOM 版同构的 `DomPresentation`（GL canvas 置于层栈之下渲染背景/立绘，文本/UI/fade 仍是 DOM），`canvas.getContext('webgl2')` 失败时自动回退 `DomStage`。经 `createWebRuntime({ presentation })` 启用；测试替身经 `./testing` 子路径导出（不计覆盖率）。
-- `bootstrap-web`：唯一的 Web 组装入口。`createWebRuntime()` 会编译剧本、创建适配器与 `DomPresentation`，再调用 `createRuntime()`；它还包装了 `runtime.destroy()`，确保 runtime 销毁后清理表现层。`titleScreen` 选项提供配置驱动的标题画面（组件在 `presentation-dom`），并接管首次 `runtime.start()`。
+- `presentation-core`：零 DOM 实现的表现层共享件——tween 补间、固定设计坐标 layout 数学、LayerStack 图层容器（纯 appendChild + zIndex，无 CSS）、StageFactoryDeps。供 presentation-dom 与 presentation-gl 共用，保证 gl 不依赖 dom 的实现。
+- `presentation-dom`：唯一负责 DOM 渲染的包，包含舞台、Presenter、输入、默认 UI、主题与 CSS。re-export presentation-core 的共享符号以兼容旧 import。
+- `presentation-gl`：可选的 WebGL2 舞台。GL 引擎（gl-stage/renderer/textures/layout）只依赖 presentation-core；`createGlPresentationFactory()` 是唯一 import presentation-dom 的组装点，产出 `DomPresentation`（GL canvas 置于层栈之下渲染背景/立绘，文本/UI/fade 仍是 DOM）。WebGL2 不可用时**硬失败**：抛 `GlUnavailableError`，不再静默回退 `DomStage`——宿主在组装点捕获后可自行改用默认 DOM presentation 重试。经 `createWebRuntime({ presentation })` 启用；测试替身经 `./testing` 子路径导出（不计覆盖率）。
+- `web`：默认 Web 实现包（预设门面）。`createWebRuntime()` 会编译剧本、创建全部 `*-web` 适配器与 `DomPresentation`，再调用 `createRuntime()`；它还包装了 `runtime.destroy()`，确保 runtime 销毁后清理表现层。`titleScreen` 选项提供配置驱动的标题画面（组件在 `presentation-dom`），并接管首次 `runtime.start()`。`assetLoader` 选项可替换或关闭默认的 `WebAssetLoader`（经 `AssetLoaderToken` 服务暴露）。使用预设的宿主只需 import `@rose/web`（可选 `@rose/web/debug`）。
 - `cli`：`rose` 命令行。游戏项目 = `game.json`（rose-game/1 清单）+ `story/scenes/*.json` + `assets/`；CLI 拼装 `StorySource` 后复用 runtime 编译器，通过虚拟模块 + Vite 提供 `check`/`dev`/`build`/`new`。清单属于宿主/工具层，永不进入 `StorySource`。详见 `packages/cli/README.md`。
 - `desktop`（`apps/desktop`）：Tauri 2 桌面壳，零 TS 源码、不使用 Tauri IPC，只是加载静态产物的 WebView 窗口。`bun run build:desktop` 打包 demo；`rose build --desktop` 把壳模板复制到 `<project>/.rose-desktop/` 并改写 `tauri.conf.json` 后调用 `@tauri-apps/cli` 导出安装包（需要完整 checkout + Rust stable + 仓库内 `bun install`）。对 `bun run check` 完全不可见（无 TS/无测试/不计覆盖率）。
-- `apps/demo` 不应手动拼装适配器；只使用 `bootstrap-web` 暴露的 `createWebRuntime()` 与 `defineStory()`。
+- `apps/demo` 不应手动拼装适配器；只使用 `@rose/web` 暴露的 `createWebRuntime()` 与 `defineStory()`。
 
 ### 核心数据流
 
@@ -99,17 +100,17 @@ CompiledStory（扁平指令、label -> pc、已解析目标、指纹）
 
 - 插件通过 `createRuntime({ plugins })` 或 `createWebRuntime({ plugins })` 静态注册。
 - 内置插件顺序：settings 10、audio 20、save 30、history 40；默认 UI 是 order 90，位于 `presentation-dom`。
-- 可选调试设施：`createDebugPlugin()`（id `debug`，order 50，非默认开启）经内部 side-channel 暴露 `DebugServiceToken`（断点/单步/继续、jumpToLabel、setVar、快照订阅）；`DebugService` 契约在 `plugin-sdk`，闸门与通道是 `runtime` 内部模块。开发期面板在 `presentation-dom` 的 `./debug` 子路径、经 `bootstrap-web` 的 `./debug` 子路径动态加载，宿主应在 `import.meta.env.DEV` 分支中引入二者，保证生产构建不含调试代码。
+- 可选调试设施：`createDebugPlugin()`（id `debug`，order 50，非默认开启）经内部 side-channel 暴露 `DebugServiceToken`（断点/单步/继续、jumpToLabel、setVar、快照订阅）；`DebugService` 契约在 `plugin-sdk`，闸门与通道是 `runtime` 内部模块。开发期面板在 `presentation-dom` 的 `./debug` 子路径、经 `@rose/web` 的 `./debug` 子路径动态加载，宿主应在 `import.meta.env.DEV` 分支中引入二者，保证生产构建不含调试代码。
 - `PluginContext` 提供 `host` 端口、按插件命名空间隔离的 `storage`、command/hook/service 注册表，以及用于统一注销的 `track()`。
 - `collectSaveData()` / `restoreSaveData()` 负责把插件状态存入 `SaveRecordV1.pluginData`。
 - 事件目录 `RuntimeEventPayloads`（plugin-sdk）是事件名与 payload 的公开契约，由 `packages/runtime/test/event-catalog.test.ts` 固定；新增 emit 必须先入目录并同步 `docs/plugin-contract.md`。
 - 插件命令是原子检查点：handler 在飞期间 `capture()`/`restore()` 抛 `E_COMMAND_IN_FLIGHT`。命令可携带 `CommandMetadata`（`validateArgs`/`summary`），编译器经 `commandMetadata` 选项做编译期 args 校验（`E_COMMAND_ARGS`）。
 - 文本变换管线：`PluginContext.textTransforms` 在台词进入 Presenter/历史/存档前按注册顺序改写 `DialogueLine`；变换必须同步且廉价。
 - `Plugin.apiVersion` 只有 `1`；声明其他值会让 PluginHost setup 失败。
-- 可选 `AssetLoader` 端口经 `AssetLoaderToken` 服务暴露；`bootstrap-web` 默认注入 `WebAssetLoader`，宿主可替换或关闭。核心从不依赖它。
+- 可选 `AssetLoader` 端口经 `AssetLoaderToken` 服务暴露；`@rose/web` 默认注入 `WebAssetLoader`，宿主可替换或关闭。核心从不依赖它。
 - `SaveRecordV1.meta` 是宿主级扩展字段（缩略图/章节名/备注），核心不读写、原样保留；解析端必须忽略未知字段。
 - 插件作者契约文档：`docs/plugin-contract.md`（改公开扩展点时必须同步更新）。
-- `bootstrap-web` 通过 `extraServices` 注入 `LayerServiceToken` 与 `InputControlToken`；DOM 相关的 UI 服务应保留在 `presentation-dom`。
+- `@rose/web` 通过 `extraServices` 注入 `LayerServiceToken` 与 `InputControlToken`；DOM 相关的 UI 服务应保留在 `presentation-dom`。
 
 ### 存档模型
 
@@ -137,7 +138,7 @@ Bun 使用隔离式 workspace 链接：一个包只能 import 自己 `package.js
 
 - 所有提交必须遵循 Conventional Commits，完整说明见 `CONTRIBUTING.md`。
 - 格式：`<type>(<scope>): <subject>`。`type` 限定为 `feat` / `fix` / `docs` / `test` / `refactor` / `perf` / `build` / `ci` / `chore` / `style` / `revert`。
-- `scope` 可选，但必须是 `plugin-sdk`、`runtime`、`presentation-dom`、`presentation-gl`、`bootstrap-web`、`cli`、各 `*-web`、`demo`、`desktop`、`docs`、`deps`、`repo` 之一。
+- `scope` 可选，但必须是 `plugin-sdk`、`runtime`、`presentation-core`、`presentation-dom`、`presentation-gl`、`web`、`cli`、各 `*-web`、`demo`、`desktop`、`docs`、`deps`、`repo` 之一。
 - 提交信息用于 changelog：`!` 或 `BREAKING CHANGE:` 标记破坏性变更。
 - `bun install` 会通过 `prepare` 安装 `.githooks/commit-msg`；提交时由 commitlint 校验，禁止使用 `--no-verify` 绕过。
 - 代码质量仍以 `bun run check` 为门槛；提交信息校验与代码校验相互独立。
@@ -146,7 +147,7 @@ Bun 使用隔离式 workspace 链接：一个包只能 import 自己 `package.js
 
 - `vitest.config.ts` 定义两个 project：`unit`（Node 环境，含 `cli`）与 `dom`（happy-dom 环境）。
 - Runtime 的测试 fakes 与 `createTestHarness()` 位于 `packages/runtime/src/testing/index.ts`。
-- 测试按包放置：`packages/<pkg>/test/*.test.ts`；跨包集成测试在 `packages/bootstrap-web/test`。
+- 测试按包放置：`packages/<pkg>/test/*.test.ts`；跨包集成测试在 `packages/web/test`。
 - `bun run test:coverage` 使用 v8 覆盖率并强制阈值；`coverage/` 已被 git 忽略。
 - `bun run check` 是交付前门槛，包含格式检查；如果改了格式，先运行 `bun run format`。
 - CI：GitHub Actions（`.github/workflows/ci.yml`）在 push/PR 上运行与本地一致的完整检查、覆盖率阈值、demo 构建与 CLI 二进制冒烟；`release.yml` 在 `v*` 标签上发布六平台 CLI 二进制、demo zip 与桌面安装包（macOS/Windows 双平台 Tauri 构建）到 GitHub Release。

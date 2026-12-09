@@ -33,9 +33,10 @@ export default {
       [
         'plugin-sdk',
         'runtime',
+        'presentation-core',
         'presentation-dom',
         'presentation-gl',
-        'bootstrap-web',
+        'web',
         'cli',
         'assets-web',
         'audio-web',

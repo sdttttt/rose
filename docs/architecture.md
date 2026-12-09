@@ -91,7 +91,7 @@ interface Plugin {
 
 ## 宿主适配
 
-`bootstrap-web` 是唯一组装入口：
+`@rose/web` 是唯一组装入口：
 
 ```ts
 const runtime = createWebRuntime({
