@@ -99,7 +99,14 @@ export interface SaveRecordV1 {
   execution: ExecutionSnapshot;
   stage: StageSnapshot;
   audio: AudioSnapshot;
+  /** Per-plugin state keyed by plugin id. Each entry should carry its own version. */
   pluginData?: Record<string, JsonValue>;
+  /**
+   * Host-level extras the core never reads or writes: screenshots/thumbnails,
+   * chapter names, player notes, in-game clocks. Parsers must ignore unknown
+   * fields, so this is additive and safe for older runtimes to skip.
+   */
+  meta?: Record<string, JsonValue>;
 }
 
 /** Summary shown in the save/load menu. */
