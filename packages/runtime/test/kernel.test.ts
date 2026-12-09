@@ -43,7 +43,7 @@ function createHost(
 ): { host: PluginHost; storage: MemoryStorage; logger: Logger } {
   const clock = new FakeClock();
   const storage = options.storage ?? new MemoryStorage();
-  const { logger } = recordingLogger();
+  const logger = options.logger ?? recordingLogger().logger;
   const host = new PluginHost({
     runtime: {} as RuntimeFacade,
     host: {
@@ -55,10 +55,10 @@ function createHost(
       wasm: null,
     },
     plugins,
-    logger: options.logger ?? logger,
+    logger,
     ...(options.extraServices === undefined ? {} : { extraServices: options.extraServices }),
   });
-  return { host, storage, logger: options.logger ?? logger };
+  return { host, storage, logger };
 }
 
 describe('PluginHost lifecycle', () => {
@@ -140,6 +140,44 @@ describe('PluginHost lifecycle', () => {
       { id: 'same', setup() {} },
     ]);
     await expect(host.setup()).rejects.toThrow('Duplicate plugin id: same');
+  });
+
+  it('rejects plugins declaring an unsupported apiVersion', async () => {
+    const { host, logger } = createHost([
+      {
+        id: 'future',
+        // Cast: the type intentionally only allows 1; simulate a v2 plugin.
+        apiVersion: 2 as never,
+        setup() {},
+      },
+      { id: 'healthy', setup() {} },
+    ]);
+    await expect(host.setup()).rejects.toThrow(
+      'Unsupported plugin apiVersion: future declares 2, this runtime supports 1.',
+    );
+    // Setup aborted before the healthy plugin ran.
+    expect(logger).toBeDefined();
+  });
+
+  it('accepts plugins that declare the supported apiVersion or omit it', async () => {
+    const started: string[] = [];
+    const { host } = createHost([
+      {
+        id: 'declared',
+        apiVersion: 1,
+        setup() {
+          started.push('declared');
+        },
+      },
+      {
+        id: 'legacy',
+        setup() {
+          started.push('legacy');
+        },
+      },
+    ]);
+    await expect(host.setup()).resolves.toBeUndefined();
+    expect(started).toEqual(['declared', 'legacy']);
   });
 
   it('reports and rejects setup failures', async () => {

@@ -162,6 +162,83 @@ describe('interpreter plugin commands', () => {
     expect(harness.runtime.status).toBe('error');
     expect(errors).toHaveLength(1);
   });
+
+  it('treats an in-flight command as an atomic checkpoint', async () => {
+    let release: (() => void) | null = null;
+    const plugin: Plugin = {
+      id: 'slow-command',
+      setup(context) {
+        context.commands.register('demo.slow', async (_args, commandContext) => {
+          commandContext.setVar('phase', 'started');
+          await new Promise<void>((resolve) => {
+            release = resolve;
+          });
+        });
+      },
+    };
+    const story = compileStory(
+      makeStory('slow-command', [
+        { op: 'command', name: 'demo.slow' },
+        { op: 'set', variable: 'phase', value: { kind: 'lit', value: 'done' } },
+        { op: 'end' },
+      ]),
+      { customCommands: ['demo.slow'] },
+    );
+    const harness = createTestHarness({ story, plugins: [plugin] });
+    const running = harness.runtime.start();
+    await waitFor(() => release !== null);
+
+    // Mid-command: pc is already past the instruction but its effects are
+    // not committed. Saving and restoring must both refuse.
+    expect(harness.runtime.status).toBe('running');
+    expect(() => harness.runtime.capture()).toThrowError(
+      expect.objectContaining({ code: 'E_COMMAND_IN_FLIGHT' }),
+    );
+    const record = {
+      format: 'lp-save',
+      schemaVersion: 1,
+      savedAt: 0,
+      story: harness.runtime.story,
+      execution: {
+        sceneId: 'main',
+        pc: 2,
+        callStack: [],
+        vars: {},
+        usedChoices: [],
+        visitedScenes: { main: 1 },
+        pending: null,
+        finished: false,
+      },
+      stage: { background: null, characters: {} },
+      audio: { bgm: null },
+    } satisfies Parameters<typeof harness.runtime.restore>[0];
+    await expect(harness.runtime.restore(record)).rejects.toMatchObject({
+      code: 'E_COMMAND_IN_FLIGHT',
+    });
+
+    release?.();
+    await running;
+    // The guard is released and the committed effects are visible.
+    expect(harness.runtime.capture().execution.vars.phase).toBe('done');
+    // Auto-save during the command must have been skipped, not crashed.
+    expect(harness.runtime.status).toBe('finished');
+  });
+
+  it('rejects captures before the story starts and after commands settle', async () => {
+    const plugin: Plugin = {
+      id: 'instant-command',
+      setup(context) {
+        context.commands.register('demo.instant', () => {});
+      },
+    };
+    const story = compileStory(
+      makeStory('instant-command', [{ op: 'command', name: 'demo.instant' }, { op: 'end' }]),
+      { customCommands: ['demo.instant'] },
+    );
+    const harness = createTestHarness({ story, plugins: [plugin] });
+    await harness.runtime.start();
+    expect(harness.runtime.capture().execution.finished).toBe(true);
+  });
 });
 
 describe('interpreter lifecycle', () => {

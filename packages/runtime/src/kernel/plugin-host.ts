@@ -59,6 +59,9 @@ function namespacedStorage(storage: StorageAdapter, namespace: string): StorageA
   };
 }
 
+/** The only plugin API version this runtime understands. */
+export const SUPPORTED_PLUGIN_API_VERSION = 1;
+
 export class PluginHost {
   // Shared registries live for the whole host lifetime.
   readonly services = new ServiceRegistryImpl();
@@ -92,6 +95,15 @@ export class PluginHost {
         throw new Error(`Duplicate plugin id: ${plugin.id}`);
       }
       ids.add(plugin.id);
+
+      // Declared API versions must match; a mismatch means the plugin was
+      // built against a different contract and must not run at all.
+      if (plugin.apiVersion !== undefined && plugin.apiVersion !== SUPPORTED_PLUGIN_API_VERSION) {
+        throw new Error(
+          `Unsupported plugin apiVersion: ${plugin.id} declares ${plugin.apiVersion}, ` +
+            `this runtime supports ${SUPPORTED_PLUGIN_API_VERSION}.`,
+        );
+      }
 
       // Each plugin gets its own cancellation signal and storage namespace.
       const source = new CancellationSource();

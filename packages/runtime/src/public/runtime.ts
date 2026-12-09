@@ -109,6 +109,13 @@ export class Runtime implements RuntimeFacade {
   private modes: RuntimeModes = { auto: false, skip: false };
   private currentStatus: RuntimeStatus = 'idle';
   private destroyed = false;
+  /**
+   * True while a plugin command handler is in flight. The command is an
+   * atomic checkpoint: its pc is already past the instruction, but its
+   * effects are not committed yet, so capturing (or restoring over) a
+   * half-applied command must fail instead of producing a torn save.
+   */
+  private commandInFlight = false;
   /** Created lazily by the debug plugin; checked once per run-loop step. */
   private gate: ExecutionGate | null = null;
   private readonly debugSubscribers = new Set<(snapshot: DebugSnapshot) => void>();
@@ -251,6 +258,12 @@ export class Runtime implements RuntimeFacade {
   capture(): SaveRecordV1 {
     if (!this.state) {
       throw new RuntimeError('E_NOT_STARTED', 'Cannot capture a save before the story starts.');
+    }
+    if (this.commandInFlight) {
+      throw new RuntimeError(
+        'E_COMMAND_IN_FLIGHT',
+        'Cannot capture a save while a plugin command is still running.',
+      );
     }
     const pluginData = this.pluginHost.collectSaveData();
     return {
@@ -400,6 +413,12 @@ export class Runtime implements RuntimeFacade {
     await this.enqueueLifecycle(async () => {
       await this.ready;
       this.assertActive();
+      if (this.commandInFlight) {
+        throw new RuntimeError(
+          'E_COMMAND_IN_FLIGHT',
+          'Cannot restore while a plugin command is still running.',
+        );
+      }
       if (record.format !== 'lp-save' || record.schemaVersion !== 1) {
         throw new RuntimeError('E_SAVE_FORMAT', 'Unsupported save format.');
       }
@@ -757,7 +776,15 @@ export class Runtime implements RuntimeFacade {
           name: instruction.name,
           args: instruction.args,
         });
-        await handler(instruction.args as JsonValue, this.commandContext(token));
+        // The handler runs as an atomic checkpoint: pc is already past the
+        // instruction but its effects are not committed, so saves are
+        // rejected until it settles (see `commandInFlight`).
+        this.commandInFlight = true;
+        try {
+          await handler(instruction.args as JsonValue, this.commandContext(token));
+        } finally {
+          this.commandInFlight = false;
+        }
         this.pluginHost.hooks.emit('command:after', {
           name: instruction.name,
           args: instruction.args,
