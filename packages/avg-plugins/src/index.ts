@@ -1,0 +1,12 @@
+/**
+ * @rose/avg-plugins
+ *
+ * Optional AVG feature plugins built only on public contracts
+ * (`PluginContext`, commands, text transforms, hooks, services). Each
+ * plugin is opt-in: register the ones a game needs through
+ * `createWebRuntime({ plugins })` or `createRuntime({ plugins })`.
+ */
+
+export { createVarsExtrasPlugin, type VarsExtrasOptions } from './vars-extras';
+export { createSeenTrackerPlugin, SeenServiceToken, type SeenService } from './seen-tracker';
+export { createAutoVoicePlugin, type AutoVoiceOptions } from './auto-voice';

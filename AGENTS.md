@@ -138,7 +138,7 @@ Bun 使用隔离式 workspace 链接：一个包只能 import 自己 `package.js
 
 - 所有提交必须遵循 Conventional Commits，完整说明见 `CONTRIBUTING.md`。
 - 格式：`<type>(<scope>): <subject>`。`type` 限定为 `feat` / `fix` / `docs` / `test` / `refactor` / `perf` / `build` / `ci` / `chore` / `style` / `revert`。
-- `scope` 可选，但必须是 `plugin-sdk`、`runtime`、`presentation-core`、`presentation-dom`、`presentation-gl`、`web`、`cli`、各 `*-web`、`demo`、`desktop`、`docs`、`deps`、`repo` 之一。
+- `scope` 可选，但必须是 `plugin-sdk`、`runtime`、`presentation-core`、`presentation-dom`、`presentation-gl`、`avg-plugins`、`web`、`cli`、`demo`、`desktop`、`docs`、`deps`、`repo` 之一。
 - 提交信息用于 changelog：`!` 或 `BREAKING CHANGE:` 标记破坏性变更。
 - `bun install` 会通过 `prepare` 安装 `.githooks/commit-msg`；提交时由 commitlint 校验，禁止使用 `--no-verify` 绕过。
 - 代码质量仍以 `bun run check` 为门槛；提交信息校验与代码校验相互独立。

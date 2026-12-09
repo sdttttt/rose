@@ -34,6 +34,16 @@
         "@tauri-apps/cli": "^2",
       },
     },
+    "packages/avg-plugins": {
+      "name": "@rose/avg-plugins",
+      "version": "0.1.0",
+      "dependencies": {
+        "@rose/plugin-sdk": "workspace:*",
+        "@rose/presentation-core": "workspace:*",
+        "@rose/presentation-dom": "workspace:*",
+        "@rose/runtime": "workspace:*",
+      },
+    },
     "packages/cli": {
       "name": "@rose/cli",
       "version": "0.1.0",
@@ -273,6 +283,8 @@
     "@rolldown/binding-win32-x64-msvc": ["@rolldown/binding-win32-x64-msvc@1.3.4", "https://registry.npmmirror.com/@rolldown/binding-win32-x64-msvc/-/binding-win32-x64-msvc-1.3.4.tgz", { "os": "win32", "cpu": "x64" }, "sha512-rIMjtESdXJCIoOiUTroQ1Y1rjVDZkuUVRUxs3APX2vNv175D7TDWvzdELiIhzGq9cUNUFat+co+PTmPHPqSREg=="],
 
     "@rolldown/pluginutils": ["@rolldown/pluginutils@1.1.1", "https://registry.npmmirror.com/@rolldown/pluginutils/-/pluginutils-1.1.1.tgz", {}, "sha512-glFIJDvLNDtJhT9qrMFWLPbvS+skxgt4L0K8Ei2YtnhPysAJnsI7nyxSJxKj4ADeKX0OLjC4ntRkwpLOoS3rwA=="],
+
+    "@rose/avg-plugins": ["@rose/avg-plugins@workspace:packages/avg-plugins"],
 
     "@rose/cli": ["@rose/cli@workspace:packages/cli"],
 
