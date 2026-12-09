@@ -104,7 +104,7 @@ describe('createWorkspaceAliases', () => {
     expect(find('@rose/runtime/testing')).toContain('packages/runtime/src/testing/index.ts');
     expect(find('@rose/presentation-dom/style.css')).toContain('runtime.css');
     expect(find('@rose/wasm-expr/wasm/expr.wasm')).toContain('expr.wasm');
-    expect(find('@rose/bootstrap-web')).toContain('packages/bootstrap-web/src/index.ts');
+    expect(find('@rose/web')).toContain('packages/web/src/index.ts');
 
     // Longer requests must come first so `@rose/x/style.css` wins over `@rose/x`.
     const matches = (request: string): number =>

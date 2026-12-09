@@ -11,7 +11,7 @@ my-game/
 ```
 
 不需要手写任何入口代码：CLI 读取清单与场景、在内存里生成页面入口（虚拟模块）、
-复用 `@rose/bootstrap-web` 与 `@rose/presentation-dom` 组装运行时，并直接产出可部署的
+复用 `@rose/web` 与 `@rose/presentation-dom` 组装运行时，并直接产出可部署的
 静态站点。
 
 ## 命令

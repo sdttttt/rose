@@ -1,11 +1,11 @@
-# @rose/bootstrap-web
+# @rose/web
 
 唯一的 Web 组装入口：编译剧本、创建各 `*-web` 适配器与 `DomPresentation`，再调用 `createRuntime()`；并包装 `destroy()` 确保表现层随运行时一起清理。
 
 ## 用法
 
 ```ts
-import { createWebRuntime, defineStory } from '@rose/bootstrap-web';
+import { createWebRuntime, defineStory } from '@rose/web';
 
 const runtime = createWebRuntime({
   root: document.querySelector('#app')!,

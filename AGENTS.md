@@ -43,7 +43,7 @@ Monorepo 依赖方向（从左到右）：
 
 ```text
 apps/demo
-  -> @rose/bootstrap-web
+  -> @rose/web
        -> @rose/runtime            -> @rose/plugin-sdk
        -> @rose/presentation-dom   -> @rose/plugin-sdk
        -> @rose/presentation-gl    -> @rose/plugin-sdk + presentation-dom

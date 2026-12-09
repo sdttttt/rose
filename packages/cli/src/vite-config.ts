@@ -7,7 +7,7 @@
  * package sources (the same source-based consumption the repo uses).
  *
  * Virtual modules:
- * - `virtual:rose-entry`   — generated page entry (imports bootstrap-web).
+ * - `virtual:rose-entry`   — generated page entry (imports @rose/web).
  * - `virtual:rose-config`  — title screen / theme / storage / expr config.
  * - `virtual:rose-story`   — the compiled story IR.
  *
@@ -59,7 +59,7 @@ export function toEntryConfig(project: RoseProject): RoseEntryConfig {
 export function renderEntrySource(entry: RoseEntryConfig): string {
   const lines: string[] = [
     "import '@rose/presentation-dom/style.css';",
-    "import { createWebRuntime, createWasmExprEngine } from '@rose/bootstrap-web';",
+    "import { createWebRuntime, createWasmExprEngine } from '@rose/web';",
     "import story from 'virtual:rose-story';",
     "import entry from 'virtual:rose-config';",
   ];
@@ -184,7 +184,7 @@ function escapeRegExp(value: string): string {
 const WORKSPACE_PACKAGES = [
   'assets-web',
   'audio-web',
-  'bootstrap-web',
+  'web',
   'clock-web',
   'env-web',
   'plugin-sdk',

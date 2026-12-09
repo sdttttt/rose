@@ -7,7 +7,7 @@ menus, the title screen, and the debug panel remain DOM-native.
 ## Usage
 
 ```ts
-import { createWebRuntime } from '@rose/bootstrap-web';
+import { createWebRuntime } from '@rose/web';
 import { createGlPresentationFactory } from '@rose/presentation-gl';
 
 createWebRuntime({

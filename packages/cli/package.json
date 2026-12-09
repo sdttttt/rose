@@ -12,7 +12,6 @@
   "dependencies": {
     "@rose/assets-web": "workspace:*",
     "@rose/audio-web": "workspace:*",
-    "@rose/bootstrap-web": "workspace:*",
     "@rose/clock-web": "workspace:*",
     "@rose/env-web": "workspace:*",
     "@rose/plugin-sdk": "workspace:*",
@@ -21,6 +20,7 @@
     "@rose/storage-web": "workspace:*",
     "@rose/wasm-expr": "workspace:*",
     "@rose/wasm-web": "workspace:*",
+    "@rose/web": "workspace:*",
     "vite": "^8.4.1"
   },
   "devDependencies": {

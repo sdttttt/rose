@@ -20,7 +20,7 @@
  * - interlude is a small called scene demonstrating `call`/`return`
  */
 
-import { defineStory, type SourceCommand } from '@rose/bootstrap-web';
+import { defineStory, type SourceCommand } from '@rose/web';
 import b612Scene from './scenes/b612.json';
 import businessmanScene from './scenes/businessman.json';
 import desertScene from './scenes/desert.json';

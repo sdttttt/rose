@@ -10,12 +10,7 @@
 
 import '@rose/presentation-dom/style.css';
 import './demo.css';
-import {
-  createWebRuntime,
-  createWasmExprEngine,
-  type ExprEngine,
-  type Plugin,
-} from '@rose/bootstrap-web';
+import { createWebRuntime, createWasmExprEngine, type ExprEngine, type Plugin } from '@rose/web';
 import { createGlPresentationFactory } from '@rose/presentation-gl';
 import wasmExprUrl from '@rose/wasm-expr/wasm/expr.wasm?url';
 import { story } from './story';
@@ -34,7 +29,7 @@ async function main(): Promise<void> {
     // let production builds drop both.
     const [{ createDebugPanelPlugin }, { createDebugPlugin }] = await Promise.all([
       import('@rose/presentation-dom/debug'),
-      import('@rose/bootstrap-web/debug'),
+      import('@rose/web/debug'),
     ]);
     plugins.push(createDebugPlugin());
     plugins.push(createDebugPanelPlugin({ mount: root }));

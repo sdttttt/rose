@@ -9,9 +9,9 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@rose/bootstrap-web": "workspace:*",
     "@rose/presentation-dom": "workspace:*",
     "@rose/presentation-gl": "workspace:*",
-    "@rose/wasm-expr": "workspace:*"
+    "@rose/wasm-expr": "workspace:*",
+    "@rose/web": "workspace:*"
   }
 }

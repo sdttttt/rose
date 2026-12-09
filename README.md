@@ -70,7 +70,7 @@ bun run check   # 交付门槛：typecheck + lint + 测试
 ```
 
 ```ts
-import { createWebRuntime, defineStory } from '@rose/bootstrap-web';
+import { createWebRuntime, defineStory } from '@rose/web';
 
 const runtime = createWebRuntime({
   root: document.querySelector('#app')!,
