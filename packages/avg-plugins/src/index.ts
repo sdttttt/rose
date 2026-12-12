@@ -14,7 +14,7 @@ export {
 } from './vars-extras';
 export { createSeenTrackerPlugin, SeenServiceToken, type SeenService } from './seen-tracker';
 export { createAutoVoicePlugin, type AutoVoiceOptions } from './auto-voice';
-export { createCameraPlugin, type CameraOptions } from './camera';
+export { createCameraPlugin, CAMERA_COMMAND_METADATA, type CameraOptions } from './camera';
 export { createScreenEffectsPlugin, type ScreenEffectsOptions } from './screen-effects';
 export { createCinematicPlugin, type CinematicOptions } from './cinematic';
 export {

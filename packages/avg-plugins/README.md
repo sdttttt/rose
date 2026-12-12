@@ -60,7 +60,7 @@ const runtime = createWebRuntime({
 
 ### camera（表现层）
 
-`camera.shake / zoom / pan / reset`：对图层栈的 stage 容器做 CSS transform 补间（presentation-core `animate` 驱动）。并发效果**按替换组合**——新效果取消旧补间从当前值出发。镜头状态是表现态，不入档，读档重置。
+`camera.shake / zoom / pan / reset`：对图层栈的 **scene wrapper**（bg/cg/chars + GL canvas；文本、选项、UI 在其外，不随镜头缩放）做 CSS transform 补间（presentation-core `animate` 驱动）。变换在舞台设计坐标系（1920×1080）内，与视口适配因子 `--lp-scale` 正交——适配缩放由 `.lp-stage` 的样式表 transform 承担，相机不得把它乘进去（会双重缩放）。并发效果**按替换组合**：新效果中止旧补间（插件本地 token，真正取消帧循环）从当前机位出发。镜头状态是表现态，不入档；`load:after`/`story:start` 时瞬时回正。`camera.zoom` 可带 `x`/`y`（相对画面中心的设计 px）聚焦，变焦后该点居中；`camera.pan` 的 `dx`/`dy` 是画面移动量（设计 px，正值右/下）。附带 `CAMERA_COMMAND_METADATA`，可传给 `compileStory({ commandMetadata })` 做编译期 args 校验。
 
 ### screen-effects（表现层）
 

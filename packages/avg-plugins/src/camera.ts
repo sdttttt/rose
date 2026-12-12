@@ -2,25 +2,53 @@
  * camera: stage-level camera effects (shake, zoom, pan).
  *
  * Commands:
- * - `camera.shake` { intensity?, durationMs? } — decaying random offsets
- * - `camera.zoom`  { scale?, durationMs?, x?, y? } — zoom toward a focus point
- * - `camera.pan`   { dx?, dy?, durationMs? }   — move the view by design px
- * - `camera.reset` { durationMs? }             — ease back to identity
+ * - `camera.shake` { intensity?, durationMs? }      — decaying random offsets
+ * - `camera.zoom`  { scale?, durationMs?, x?, y? }  — zoom, optionally toward a focus point
+ * - `camera.pan`   { dx?, dy?, durationMs? }        — move the view by design px
+ * - `camera.reset` { durationMs? }                  — ease back to identity
  *
- * Implementation: CSS transforms on the layer stack's stage container,
- * tweened by presentation-core's `animate` (Clock-driven, cancellable).
- * Transforms are presentation state — they are never captured into saves,
- * so loading a save resets the camera to identity (same trade-off as
- * Ren'Py's camera moves).
+ * Where the transform lives: the camera owns the scene wrapper
+ * (`LayerService.scene` — backgrounds, cg, characters, GL canvas) exclusively;
+ * other plugins must not write its `style.transform`. Text, choices, UI, and
+ * transitions live outside the wrapper, so camera effects never scale
+ * subtitles or buttons. The wrapper is an `inset: 0` child of the stage, and
+ * the stage's stylesheet transform already carries the viewport fit factor
+ * (`--lp-scale`), so camera transforms operate in stage design px and stay
+ * orthogonal to viewport scaling. Nothing here may multiply `--lp-scale` into
+ * the camera transform (the stage already applies it — multiplying again
+ * double-scales the scene) or re-apply the transform on resize (a stage
+ * rescale does not change the wrapper's transform's meaning) — both shipped in
+ * an earlier revision and both broke the framing.
  *
- * Coordination note (pressure-test): camera owns the stage transform
- * exclusively; concurrent command sequences compose by replacement — a new
- * effect cancels the previous tween and starts from the current transform.
- * Other plugins must not write `stage.style.transform`.
+ * State ownership: `{ scale, x, y }` is plugin-local data and the single
+ * source of truth; the DOM transform is a projection written by `commit()`.
+ * State is never parsed back out of `style.transform`, so no read/write
+ * ordering can desync it.
+ *
+ * Composition: effects compose by replacement — starting an effect aborts the
+ * in-flight tween (through a plugin-local cancellation token, not the run's
+ * command token) and starts from the current framing. `animate` applies a
+ * forced final frame (progress 1) on abort; a fence counter keeps that write
+ * out of a replacement (zoom/pan freeze at their mid-flight framing), while
+ * shake uses the same path deliberately to settle back onto its base pose.
+ *
+ * Cancellation discipline: handlers merge the run's `commandContext.signal`
+ * with the local token, so `stop()`/`destroy()` settle handlers promptly —
+ * zoom/pan/reset jump to their targets (skip semantics), shake lands on its
+ * base. A handler that ignores the signal would deadlock the run loop.
+ *
+ * Camera state is presentation state — never captured into saves. `load:after`
+ * and `story:start` snap it back to identity instantly.
  */
 
-import type { JsonValue, Plugin } from '@rose/plugin-sdk';
-import { animate, easeOutCubic, type LayerService } from '@rose/presentation-core';
+import type { CancellationToken, CommandMetadata, JsonValue, Plugin } from '@rose/plugin-sdk';
+import {
+  animate,
+  easeOutCubic,
+  linear,
+  type Easing,
+  type LayerService,
+} from '@rose/presentation-core';
 import { LayerServiceToken } from '@rose/presentation-dom';
 
 export interface CameraOptions {
@@ -30,186 +58,328 @@ export interface CameraOptions {
   durationMs?: number;
 }
 
-interface TransformState {
+/** Camera framing in stage design coordinates. */
+interface CameraState {
+  /** Multiplicative zoom; 1 is unzoomed. */
   scale: number;
+  /** Scene translation in design px; positive x moves the scene right. */
   x: number;
   y: number;
+}
+
+const IDENTITY: CameraState = { scale: 1, x: 0, y: 0 };
+
+const CAMERA_COMMANDS = ['camera.shake', 'camera.zoom', 'camera.pan', 'camera.reset'] as const;
+
+function readNumber(args: Record<string, JsonValue>, key: string): number | undefined {
+  const value = args[key];
+  return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+function asArgs(raw: unknown): Record<string, JsonValue> {
+  return typeof raw === 'object' && raw !== null ? (raw as Record<string, JsonValue>) : {};
+}
+
+function metadataFor(name: (typeof CAMERA_COMMANDS)[number]): CommandMetadata {
+  return {
+    summary: `camera: ${name}`,
+    validateArgs(args, report) {
+      if (typeof args !== 'object' || args === null || Array.isArray(args)) {
+        report('args must be an object');
+        return;
+      }
+      const record = args as Record<string, JsonValue>;
+      if (record['durationMs'] !== undefined && readNumber(record, 'durationMs') === undefined) {
+        report('durationMs must be a finite number', { path: ['durationMs'] });
+      }
+      if (name === 'camera.shake') {
+        if (record['intensity'] !== undefined && readNumber(record, 'intensity') === undefined) {
+          report('intensity must be a finite number', { path: ['intensity'] });
+        }
+      } else if (name === 'camera.zoom') {
+        if (record['scale'] !== undefined) {
+          const scale = readNumber(record, 'scale');
+          if (scale === undefined || scale <= 0) {
+            report('scale must be a positive finite number', { path: ['scale'] });
+          }
+        }
+        for (const key of ['x', 'y'] as const) {
+          if (record[key] !== undefined && readNumber(record, key) === undefined) {
+            report(`${key} must be a finite number`, { path: [key] });
+          }
+        }
+      } else if (name === 'camera.pan') {
+        for (const key of ['dx', 'dy'] as const) {
+          if (record[key] !== undefined && readNumber(record, key) === undefined) {
+            report(`${key} must be a finite number`, { path: [key] });
+          }
+        }
+      }
+    },
+  };
+}
+
+/**
+ * Compile-time metadata catalog for every command this plugin registers. Wire
+ * it into `compileStory({ commandMetadata })` (like
+ * `VARS_EXTRAS_COMMAND_METADATA`) to catch malformed args before a run.
+ */
+export const CAMERA_COMMAND_METADATA: Record<string, CommandMetadata> = Object.fromEntries(
+  CAMERA_COMMANDS.map((name) => [name, metadataFor(name)]),
+);
+
+interface EffectToken {
+  token: CancellationToken;
+  /** Aborts through the local switch (replacement). */
+  abort(): void;
+  /** Detaches the external signal listener; call when the handler settles. */
+  dispose(): void;
+}
+
+/**
+ * One camera effect's cancellation token: the union of the run's command
+ * signal (stop/destroy must settle the handler) and a plugin-local switch
+ * (replacement aborts the effect even though the run keeps going).
+ */
+function createEffectToken(external: CancellationToken): EffectToken {
+  let local = false;
+  let listeners: Array<() => void> = [];
+  const fire = (): void => {
+    const snapshot = listeners;
+    listeners = [];
+    for (const listener of snapshot) listener();
+  };
+  const token: CancellationToken = {
+    get aborted() {
+      return local || external.aborted;
+    },
+    onAbort(callback) {
+      listeners.push(callback);
+      return () => {
+        listeners = listeners.filter((entry) => entry !== callback);
+      };
+    },
+  };
+  const offExternal = external.onAbort(() => {
+    if (local) return;
+    local = true;
+    fire();
+  });
+  return {
+    token,
+    abort(): void {
+      if (local) return;
+      local = true;
+      offExternal();
+      fire();
+    },
+    dispose(): void {
+      offExternal();
+      listeners = [];
+    },
+  };
 }
 
 export function createCameraPlugin(options: CameraOptions = {}): Plugin {
   const defaultIntensity = options.shakeIntensity ?? 14;
   const defaultDuration = options.durationMs ?? 420;
-  let layers: LayerService | null = null;
-  let generation = 0;
-
-  function readNumber(args: Record<string, JsonValue>, key: string): number | undefined {
-    const value = args[key];
-    return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
-  }
-
-  function asArgs(raw: unknown): Record<string, JsonValue> {
-    return typeof raw === 'object' && raw !== null ? (raw as Record<string, JsonValue>) : {};
-  }
-
-  /**
-   * Writes the current state as a CSS transform on the stage container.
-   *
-   * The stage stylesheet is
-   * `transform: translate(-50%, -50%) scale(var(--lp-scale, 1))` — the
-   * -50% offsets center the fixed-size stage and `--lp-scale` is the
-   * viewport fit factor. Both must survive: dropping the offsets teleports
-   * the stage, dropping the var snaps the stage to 100% size and breaks
-   * letterboxing. The camera scale is therefore applied *on top of* the
-   * viewport scale by multiplying the two, and camera x/y are in
-   * already-scaled device pixels.
-   */
-  function apply(stage: HTMLElement, state: TransformState): void {
-    stage.style.transformOrigin = 'center';
-    stage.style.transform =
-      `translate(calc(-50% + ${state.x}px), calc(-50% + ${state.y}px)) ` +
-      `scale(${state.scale * viewportScale(stage)})`;
-  }
-
-  /** Reads the presentation's viewport fit factor (default 1). */
-  function viewportScale(stage: HTMLElement): number {
-    const raw = stage.style.getPropertyValue('--lp-scale');
-    const value = Number(raw);
-    return raw !== '' && Number.isFinite(value) && value > 0 ? value : 1;
-  }
-
-  /** Re-applies the last camera state (used when --lp-scale changes). */
-  function reapply(stage: HTMLElement): void {
-    apply(stage, current(stage));
-  }
-
-  function current(stage: HTMLElement): TransformState {
-    const existing = stage.style.transform;
-    const scale = /scale\(([\d.]+)\)/.exec(existing);
-    const translate =
-      /translate\(calc\(-50% \+ (-?[\d.]+)px\), calc\(-50% \+ (-?[\d.]+)px\)\)/.exec(existing);
-    const combined = scale ? Number(scale[1]) : 1;
-    return {
-      // Undo the viewport factor to get back the camera-only scale.
-      scale: viewportScale(stage) > 0 ? combined / viewportScale(stage) : 1,
-      x: translate ? Number(translate[1]) : 0,
-      y: translate ? Number(translate[2]) : 0,
-    };
-  }
-
   return {
     id: 'avg.camera',
     order: 63,
     setup(context) {
-      layers = context.services.get(LayerServiceToken);
+      const layers: LayerService | null = context.services.get(LayerServiceToken);
       if (!layers) return;
-      const stage = layers.stage;
+      // The scene wrapper (bg/cg/chars + GL canvas) is the camera's exclusive
+      // transform target; text, choices, and UI live outside it and keep their
+      // screen-space size during camera effects.
+      const scene = layers.scene;
+      scene.style.transformOrigin = 'center';
 
-      // On viewport resize the presentation rewrites --lp-scale; re-apply
-      // the current camera state so the composed transform stays correct.
-      context.track(context.host.env.onResize(() => reapply(stage)));
+      // Single source of truth; the DOM transform is a projection of this.
+      let state: CameraState = { ...IDENTITY };
+      // Bumped whenever an effect replaces the in-flight one; guards the
+      // forced final frame that `animate` applies on abort.
+      let fence = 0;
+      let active: { cancel(): void } | null = null;
 
-      context.track(
-        context.commands.register('camera.shake', async (raw, commandContext) => {
-          const args = asArgs(raw);
-          const intensity = readNumber(args, 'intensity') ?? defaultIntensity;
-          const durationMs = readNumber(args, 'durationMs') ?? defaultDuration;
-          const myGeneration = ++generation;
+      const commit = (next: CameraState): void => {
+        state = next;
+        // Design-px translate + camera-only scale. No `--lp-scale` here: the
+        // stage stylesheet already scales the whole stack to the viewport.
+        scene.style.transform = `translate(${next.x}px, ${next.y}px) scale(${next.scale})`;
+      };
+
+      /** Stops the in-flight effect, leaving the framing as it currently is. */
+      const replaceActive = (): void => {
+        fence += 1;
+        active?.cancel();
+        active = null;
+      };
+
+      /** Snaps to identity with no tween (fresh run / loaded save). */
+      const snapToIdentity = (): void => {
+        replaceActive();
+        commit({ ...IDENTITY });
+      };
+
+      /**
+       * Drives one camera effect and owns the `active` slot. `frame` maps
+       * eased progress to a camera state; `settle` commits the final framing
+       * (also reached on an external abort, where `animate` applies progress
+       * 1 before resolving — skip semantics). `onReplaced` runs instead of a
+       * frame write when a newer effect took over: shake settles onto its
+       * base pose there so no jitter leaks into the replacement.
+       */
+      async function runTween(
+        signal: CancellationToken,
+        durationMs: number,
+        easing: Easing,
+        frame: (progress: number) => CameraState,
+        settle: () => void,
+        onReplaced?: () => void,
+      ): Promise<void> {
+        const myFence = fence;
+        const effect = createEffectToken(signal);
+        const mine = { cancel: (): void => effect.abort() };
+        active = mine;
+        try {
           await animate(
-            { durationMs, clock: context.host.clock, token: commandContext.signal },
+            { durationMs, clock: context.host.clock, easing, token: effect.token },
             (progress) => {
-              if (myGeneration !== generation) return;
-              // Linear decay envelope; random direction each frame tick.
-              const decay = 1 - progress;
-              const x = (Math.random() * 2 - 1) * intensity * decay;
-              const y = (Math.random() * 2 - 1) * intensity * decay;
-              apply(stage, { ...current(stage), x, y });
+              if (fence !== myFence) {
+                onReplaced?.();
+                return;
+              }
+              commit(frame(progress));
             },
           );
-          if (myGeneration === generation) {
-            // Land exactly back on identity to avoid drift (the CSS class
-            // supplies the centering offsets).
-            apply(stage, { scale: 1, x: 0, y: 0 });
-          }
-        }),
+          if (fence === myFence) settle();
+        } finally {
+          if (active === mine) active = null;
+          effect.dispose();
+        }
+      }
+
+      /** Eases from the current framing to a target computed up front. */
+      async function tweenTo(
+        signal: CancellationToken,
+        durationMs: number,
+        targetOf: () => CameraState,
+      ): Promise<void> {
+        replaceActive();
+        const from = { ...state };
+        const target = targetOf();
+        await runTween(
+          signal,
+          durationMs,
+          easeOutCubic,
+          (progress) => ({
+            scale: from.scale + (target.scale - from.scale) * progress,
+            x: from.x + (target.x - from.x) * progress,
+            y: from.y + (target.y - from.y) * progress,
+          }),
+          () => commit(target),
+        );
+      }
+
+      context.track(
+        context.commands.register(
+          'camera.shake',
+          async (raw, commandContext) => {
+            const args = asArgs(raw);
+            const intensity = readNumber(args, 'intensity') ?? defaultIntensity;
+            replaceActive();
+            // Shake offsets around the current framing: zoom and pan survive
+            // it, and settling never resets them.
+            const base = { ...state };
+            await runTween(
+              commandContext.signal,
+              readNumber(args, 'durationMs') ?? defaultDuration,
+              linear,
+              (progress) => {
+                // Linear decay envelope, random direction each tick.
+                const decay = 1 - progress;
+                return {
+                  scale: base.scale,
+                  x: base.x + (Math.random() * 2 - 1) * intensity * decay,
+                  y: base.y + (Math.random() * 2 - 1) * intensity * decay,
+                };
+              },
+              () => commit({ ...base }),
+              () => commit({ ...base }),
+            );
+          },
+          CAMERA_COMMAND_METADATA['camera.shake'],
+        ),
       );
 
       context.track(
-        context.commands.register('camera.zoom', async (raw, commandContext) => {
-          const args = asArgs(raw);
-          const target = readNumber(args, 'scale') ?? 1.15;
-          const durationMs = readNumber(args, 'durationMs') ?? defaultDuration;
-          const from = current(stage);
-          const myGeneration = ++generation;
-          await animate(
-            {
-              durationMs,
-              clock: context.host.clock,
-              easing: easeOutCubic,
-              token: commandContext.signal,
-            },
-            (progress) => {
-              if (myGeneration !== generation) return;
-              apply(stage, {
-                scale: from.scale + (target - from.scale) * progress,
-                x: from.x,
-                y: from.y,
-              });
-            },
-          );
-        }),
+        context.commands.register(
+          'camera.zoom',
+          async (raw, commandContext) => {
+            const args = asArgs(raw);
+            const scale = readNumber(args, 'scale') ?? 1.15;
+            const focusX = readNumber(args, 'x');
+            const focusY = readNumber(args, 'y');
+            await tweenTo(
+              commandContext.signal,
+              readNumber(args, 'durationMs') ?? defaultDuration,
+              () => {
+                if (focusX === undefined && focusY === undefined) {
+                  return { scale, x: state.x, y: state.y };
+                }
+                // Focus semantics: x/y (design px relative to the stage
+                // centre) end up centred after the zoom. With the transform
+                // origin at the centre a point r maps to r*scale + t, so
+                // centring r means t = -r*scale.
+                const fx = focusX ?? 0;
+                const fy = focusY ?? 0;
+                return { scale, x: -fx * scale, y: -fy * scale };
+              },
+            );
+          },
+          CAMERA_COMMAND_METADATA['camera.zoom'],
+        ),
       );
 
       context.track(
-        context.commands.register('camera.pan', async (raw, commandContext) => {
-          const args = asArgs(raw);
-          const dx = readNumber(args, 'dx') ?? 0;
-          const dy = readNumber(args, 'dy') ?? 0;
-          const durationMs = readNumber(args, 'durationMs') ?? defaultDuration;
-          const from = current(stage);
-          const myGeneration = ++generation;
-          await animate(
-            {
-              durationMs,
-              clock: context.host.clock,
-              easing: easeOutCubic,
-              token: commandContext.signal,
-            },
-            (progress) => {
-              if (myGeneration !== generation) return;
-              apply(stage, {
-                scale: from.scale,
-                x: from.x + dx * progress,
-                y: from.y + dy * progress,
-              });
-            },
-          );
-        }),
+        context.commands.register(
+          'camera.pan',
+          async (raw, commandContext) => {
+            const args = asArgs(raw);
+            const dx = readNumber(args, 'dx') ?? 0;
+            const dy = readNumber(args, 'dy') ?? 0;
+            await tweenTo(
+              commandContext.signal,
+              readNumber(args, 'durationMs') ?? defaultDuration,
+              () => ({ scale: state.scale, x: state.x + dx, y: state.y + dy }),
+            );
+          },
+          CAMERA_COMMAND_METADATA['camera.pan'],
+        ),
       );
 
       context.track(
-        context.commands.register('camera.reset', async (raw, commandContext) => {
-          const args = asArgs(raw);
-          const durationMs = readNumber(args, 'durationMs') ?? defaultDuration;
-          const from = current(stage);
-          const myGeneration = ++generation;
-          await animate(
-            {
-              durationMs,
-              clock: context.host.clock,
-              easing: easeOutCubic,
-              token: commandContext.signal,
-            },
-            (progress) => {
-              if (myGeneration !== generation) return;
-              apply(stage, {
-                scale: from.scale + (1 - from.scale) * progress,
-                x: from.x * (1 - progress),
-                y: from.y * (1 - progress),
-              });
-            },
-          );
-        }),
+        context.commands.register(
+          'camera.reset',
+          async (raw, commandContext) => {
+            const durationMs = readNumber(asArgs(raw), 'durationMs') ?? defaultDuration;
+            await tweenTo(commandContext.signal, durationMs, () => ({ ...IDENTITY }));
+          },
+          CAMERA_COMMAND_METADATA['camera.reset'],
+        ),
       );
+
+      // Camera state is presentation state: a fresh run or a loaded save snaps
+      // it back to identity instantly. Both events fire on a restore, so the
+      // reset runs twice — it is idempotent.
+      context.track(context.runtime.on('load:after', snapToIdentity));
+      context.track(context.runtime.on('story:start', snapToIdentity));
+
+      context.track(() => {
+        scene.style.transform = '';
+        scene.style.transformOrigin = '';
+      });
     },
   };
 }

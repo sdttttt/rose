@@ -10,9 +10,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createTestHarness, FakePresenter } from '@rose/runtime/testing';
 import { LayerStack } from '@rose/presentation-core';
 import { LayerServiceToken } from '@rose/presentation-dom';
-import { compileStory } from '@rose/runtime';
-import type { Plugin } from '@rose/plugin-sdk';
-import { createCameraPlugin } from '../src/camera';
+import { checkStory, compileStory } from '@rose/runtime';
+import type { CancellationToken, CommandContext, CommandRegistry, Plugin } from '@rose/plugin-sdk';
+import { CAMERA_COMMAND_METADATA, createCameraPlugin } from '../src/camera';
 import { createScreenEffectsPlugin } from '../src/screen-effects';
 import { createCinematicPlugin } from '../src/cinematic';
 import { ParkPresenter, waitFor } from './helpers';
@@ -73,6 +73,43 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
+/** Captures the command registry so tests can invoke handlers directly. */
+function captureCommands(id: string): { plugin: Plugin; registry(): CommandRegistry } {
+  let captured: CommandRegistry | null = null;
+  return {
+    plugin: {
+      id,
+      order: 1,
+      setup(context) {
+        captured = context.commands;
+      },
+    },
+    registry() {
+      if (!captured) throw new Error('plugin not set up');
+      return captured;
+    },
+  };
+}
+
+/** Minimal CommandContext for direct handler invocation (only `signal` is read). */
+function directContext(signal: CancellationToken): CommandContext {
+  return {
+    signal,
+    vars: {},
+    setVar: () => {},
+    services: {} as never,
+    stage: {} as never,
+    wait: async () => {},
+  };
+}
+
+/** Waits until the run loop has advanced past the commands before the say. */
+async function awaitFirstSay(harness: ReturnType<typeof createTestHarness>): Promise<void> {
+  for (let i = 0; i < 200 && (harness.presenter as FakePresenter).says.length === 0; i += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  }
+}
+
 describe('camera plugin', () => {
   it('applies a zoom transform and eases back on reset', async () => {
     const layers = new LayerStack(document.createElement('div'), document.createElement('div'));
@@ -90,68 +127,7 @@ describe('camera plugin', () => {
     await finished;
 
     // Both tweens completed: back to identity.
-    expect(layers.stage.style.transform).toContain('scale(1)');
-  });
-
-  it('preserves the stage centering offsets while zoomed', async () => {
-    const layers = new LayerStack(document.createElement('div'), document.createElement('div'));
-    const story = makeStory([
-      { op: 'command', name: 'camera.zoom', args: { scale: 1.5, durationMs: 100 } },
-      { op: 'say', text: 'zoomed' },
-      { op: 'end' },
-    ]);
-    const harness = createTestHarness({
-      story,
-      plugins: [layerProvider(layers, 'lp'), createCameraPlugin()],
-    });
-    await harness.runtime.ready;
-    const { running, finished } = startWithPump(harness);
-    // Wait until the say is pending, i.e. the zoom command settled.
-    for (let i = 0; i < 200 && (harness.presenter as FakePresenter).says.length === 0; i += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 5));
-    }
-    const transform = layers.stage.style.transform;
-    // The stylesheet centers the stage with translate(-50%,-50%); the
-    // camera's translate must keep those offsets or the stage teleports.
-    expect(transform).toContain('calc(-50% + 0px)');
-    expect(transform).toContain('scale(1.5)');
-    (harness.presenter as FakePresenter).says.length = 0;
-    harness.clock.flushFrames();
-    await finished;
-    void running;
-  });
-
-  it('composes camera scale with --lp-scale and restores it on reset', async () => {
-    const layers = new LayerStack(document.createElement('div'), document.createElement('div'));
-    const story = makeStory([
-      { op: 'command', name: 'camera.zoom', args: { scale: 1.18, durationMs: 100 } },
-      { op: 'say', text: 'zoomed' },
-      { op: 'command', name: 'camera.reset', args: { durationMs: 100 } },
-      { op: 'say', text: 'reset' },
-      { op: 'end' },
-    ]);
-    const presenter = new ParkPresenter();
-    const harness = createTestHarness({
-      story,
-      presenter: presenter as never,
-      plugins: [layerProvider(layers, 'lp'), createCameraPlugin()],
-    });
-    await harness.runtime.ready;
-    // Simulate a window that needs a 0.7 fit factor.
-    layers.stage.style.setProperty('--lp-scale', '0.7');
-    const { running, finished } = startWithPump(harness);
-
-    await waitFor(() => presenter.pending !== null);
-    // 1.18 camera scale × 0.7 viewport scale = 0.826.
-    expect(layers.stage.style.transform).toContain('scale(0.826)');
-    presenter.resolvePending();
-
-    await waitFor(() => (harness.presenter as FakePresenter).says.length >= 2);
-    // Reset returns to exactly the viewport factor — not to 1.
-    expect(layers.stage.style.transform).toContain('scale(0.7)');
-    presenter.resolvePending();
-    await finished;
-    void running;
+    expect(layers.scene.style.transform).toBe('translate(0px, 0px) scale(1)');
   });
 
   it('zoom lands on the requested scale', async () => {
@@ -168,14 +144,280 @@ describe('camera plugin', () => {
     await harness.runtime.ready;
     const { running, finished } = startWithPump(harness);
     // Wait until the say is pending, i.e. the zoom command settled.
-    for (let i = 0; i < 200 && (harness.presenter as FakePresenter).says.length === 0; i += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 5));
-    }
-    expect(layers.stage.style.transform).toContain('scale(1.5)');
+    await awaitFirstSay(harness);
+    expect(layers.scene.style.transform).toBe('translate(0px, 0px) scale(1.5)');
     (harness.presenter as FakePresenter).says.length = 0;
     harness.clock.flushFrames();
     await finished;
     void running;
+  });
+
+  it('zooms toward a focus point given in design px around the centre', async () => {
+    const layers = new LayerStack(document.createElement('div'), document.createElement('div'));
+    const story = makeStory([
+      {
+        op: 'command',
+        name: 'camera.zoom',
+        args: { scale: 2, x: 100, y: 50, durationMs: 0 },
+      },
+      { op: 'say', text: 'zoomed' },
+      { op: 'end' },
+    ]);
+    const harness = createTestHarness({
+      story,
+      plugins: [layerProvider(layers, 'lp'), createCameraPlugin()],
+    });
+    await harness.runtime.ready;
+    const { running, finished } = startWithPump(harness);
+    await awaitFirstSay(harness);
+    // Focus (100, 50) — design px right/down of the centre — ends up centred:
+    // scene translate = -focus * scale.
+    expect(layers.scene.style.transform).toBe('translate(-200px, -100px) scale(2)');
+    (harness.presenter as FakePresenter).says.length = 0;
+    harness.clock.flushFrames();
+    await finished;
+    void running;
+  });
+
+  it('pans in design px and keeps the offset while zooming without a focus', async () => {
+    const layers = new LayerStack(document.createElement('div'), document.createElement('div'));
+    const story = makeStory([
+      { op: 'command', name: 'camera.pan', args: { dx: 120, dy: -40, durationMs: 0 } },
+      { op: 'command', name: 'camera.zoom', args: { scale: 1.5, durationMs: 0 } },
+      { op: 'say', text: 'moved' },
+      { op: 'end' },
+    ]);
+    const harness = createTestHarness({
+      story,
+      plugins: [layerProvider(layers, 'lp'), createCameraPlugin()],
+    });
+    await harness.runtime.ready;
+    const { running, finished } = startWithPump(harness);
+    await awaitFirstSay(harness);
+    expect(layers.scene.style.transform).toBe('translate(120px, -40px) scale(1.5)');
+    (harness.presenter as FakePresenter).says.length = 0;
+    harness.clock.flushFrames();
+    await finished;
+    void running;
+  });
+
+  it('transforms only the scene wrapper; text and choices stay unscaled', async () => {
+    const layers = new LayerStack(document.createElement('div'), document.createElement('div'));
+    const story = makeStory([
+      { op: 'command', name: 'camera.zoom', args: { scale: 1.5, durationMs: 0 } },
+      { op: 'say', text: 'zoomed' },
+      { op: 'end' },
+    ]);
+    const harness = createTestHarness({
+      story,
+      plugins: [layerProvider(layers, 'lp'), createCameraPlugin()],
+    });
+    await harness.runtime.ready;
+    const { running, finished } = startWithPump(harness);
+    await awaitFirstSay(harness);
+    // Plain design-px translate + camera scale — no borrowed stage offsets.
+    expect(layers.scene.style.transform).toBe('translate(0px, 0px) scale(1.5)');
+    // Camera targets the scene wrapper only: text and choices stay unscaled
+    // so subtitles and buttons keep their screen-space size.
+    expect(layers.get('text').style.transform).toBe('');
+    expect(layers.get('choices').style.transform).toBe('');
+    (harness.presenter as FakePresenter).says.length = 0;
+    harness.clock.flushFrames();
+    await finished;
+    void running;
+  });
+
+  it('stays orthogonal to the viewport fit factor (--lp-scale)', async () => {
+    const layers = new LayerStack(document.createElement('div'), document.createElement('div'));
+    const story = makeStory([
+      { op: 'command', name: 'camera.zoom', args: { scale: 1.18, durationMs: 0 } },
+      { op: 'say', text: 'zoomed' },
+      { op: 'command', name: 'camera.reset', args: { durationMs: 0 } },
+      { op: 'say', text: 'reset' },
+      { op: 'end' },
+    ]);
+    const presenter = new ParkPresenter();
+    const harness = createTestHarness({
+      story,
+      presenter: presenter as never,
+      plugins: [layerProvider(layers, 'lp'), createCameraPlugin()],
+    });
+    await harness.runtime.ready;
+    // Simulate a window that needs a 0.7 fit factor. The stage stylesheet
+    // owns this factor; the camera transform inside the stage must not bake
+    // it in (an earlier revision composed them and double-scaled the scene).
+    layers.scene.style.setProperty('--lp-scale', '0.7');
+    const { running, finished } = startWithPump(harness);
+
+    await waitFor(() => presenter.pending !== null);
+    // Camera scale stays the camera scale — total zoom (0.7 × 1.18) is the
+    // stage stylesheet's job, not the camera transform's.
+    expect(layers.scene.style.transform).toBe('translate(0px, 0px) scale(1.18)');
+    presenter.resolvePending();
+
+    await waitFor(() => presenter.pending !== null);
+    // Reset returns to exactly identity.
+    expect(layers.scene.style.transform).toBe('translate(0px, 0px) scale(1)');
+    presenter.resolvePending();
+    await finished;
+    void running;
+  });
+
+  it('shake returns to the pre-shake framing instead of resetting to identity', async () => {
+    const layers = new LayerStack(document.createElement('div'), document.createElement('div'));
+    const story = makeStory([
+      { op: 'command', name: 'camera.zoom', args: { scale: 1.5, durationMs: 0 } },
+      { op: 'command', name: 'camera.shake', args: { durationMs: 120 } },
+      { op: 'say', text: 'settled' },
+      { op: 'end' },
+    ]);
+    const harness = createTestHarness({
+      story,
+      plugins: [layerProvider(layers, 'lp'), createCameraPlugin()],
+    });
+    await harness.runtime.ready;
+    const { running, finished } = startWithPump(harness);
+    // The say only shows after the shake tween settled.
+    await awaitFirstSay(harness);
+    // Zoom framing survives the shake (an earlier revision snapped to
+    // identity here, throwing the zoom away).
+    expect(layers.scene.style.transform).toBe('translate(0px, 0px) scale(1.5)');
+    (harness.presenter as FakePresenter).says.length = 0;
+    harness.clock.flushFrames();
+    await finished;
+    void running;
+  });
+
+  it('a newer effect replaces the in-flight tween from the current framing', async () => {
+    const layers = new LayerStack(document.createElement('div'), document.createElement('div'));
+    const commands = captureCommands('capture.commands');
+    const story = makeStory([{ op: 'end' }]);
+    const harness = createTestHarness({
+      story,
+      plugins: [layerProvider(layers, 'lp'), commands.plugin, createCameraPlugin()],
+    });
+    await harness.runtime.ready;
+    const registry = commands.registry();
+    const signal: CancellationToken = { aborted: false, onAbort: () => () => {} };
+    const commandContext = directContext(signal);
+
+    const zooming = registry.get('camera.zoom')!({ scale: 1.5, durationMs: 400 }, commandContext);
+    // 25% in, easeOutCubic ≈ 0.578 → scale ≈ 1.289: mid-flight framing.
+    harness.clock.advance(100);
+    harness.clock.flushFrames();
+    const mid = layers.scene.style.transform;
+    const midScale = Number(/scale\(([\d.]+)\)/.exec(mid)![1]);
+    expect(midScale).toBeGreaterThan(1);
+    expect(midScale).toBeLessThan(1.5);
+
+    // Replacement: aborts the zoom tween and starts from the frozen framing.
+    await registry.get('camera.pan')!({ dx: 100, durationMs: 0 }, commandContext);
+    const frozen = layers.scene.style.transform;
+    expect(frozen).toBe(mid.replace('translate(0px, 0px)', 'translate(100px, 0px)'));
+
+    // The replaced tween stopped writing frames: the framing stays frozen.
+    await zooming;
+    harness.clock.advance(600);
+    harness.clock.flushFrames();
+    expect(layers.scene.style.transform).toBe(frozen);
+  });
+
+  it('an aborted run lets zoom/pan settle on their targets (skip semantics)', async () => {
+    const layers = new LayerStack(document.createElement('div'), document.createElement('div'));
+    const commands = captureCommands('capture.commands');
+    const story = makeStory([{ op: 'end' }]);
+    const harness = createTestHarness({
+      story,
+      plugins: [layerProvider(layers, 'lp'), commands.plugin, createCameraPlugin()],
+    });
+    await harness.runtime.ready;
+    const registry = commands.registry();
+    const listeners: Array<() => void> = [];
+    const signal: CancellationToken = {
+      aborted: false,
+      onAbort(callback) {
+        listeners.push(callback);
+        return () => {
+          listeners.splice(listeners.indexOf(callback), 1);
+        };
+      },
+    };
+    const commandContext = directContext(signal);
+
+    const zooming = registry.get('camera.zoom')!({ scale: 1.5, durationMs: 400 }, commandContext);
+    harness.clock.advance(50);
+    harness.clock.flushFrames();
+    // stop()/destroy() aborts the command signal: the handler must settle.
+    signal.aborted = true;
+    for (const listener of listeners.splice(0)) listener();
+    await zooming;
+    // `animate` applies its forced final frame: the zoom lands on target.
+    expect(layers.scene.style.transform).toBe('translate(0px, 0px) scale(1.5)');
+    harness.clock.advance(600);
+    harness.clock.flushFrames();
+    expect(layers.scene.style.transform).toBe('translate(0px, 0px) scale(1.5)');
+  });
+
+  it('restores snap the camera back to identity', async () => {
+    const layers = new LayerStack(document.createElement('div'), document.createElement('div'));
+    const presenter = new ParkPresenter();
+    const story = makeStory([
+      { op: 'command', name: 'camera.zoom', args: { scale: 1.5, durationMs: 0 } },
+      { op: 'say', text: 'zoomed' },
+      { op: 'end' },
+    ]);
+    const harness = createTestHarness({
+      story,
+      presenter: presenter as never,
+      plugins: [layerProvider(layers, 'lp'), createCameraPlugin()],
+    });
+    await harness.runtime.ready;
+    const { running, finished } = startWithPump(harness);
+    await waitFor(() => presenter.pending !== null);
+    expect(layers.scene.style.transform).toBe('translate(0px, 0px) scale(1.5)');
+    const record = harness.runtime.capture();
+    presenter.resolvePending();
+    await finished;
+    void running;
+
+    await harness.runtime.restore(record);
+    // Camera state is presentation state, never captured: a load snaps it
+    // back to identity instantly (through `load:after` / `story:start`).
+    expect(layers.scene.style.transform).toBe('translate(0px, 0px) scale(1)');
+    presenter.resolvePending();
+  });
+
+  it('command metadata rejects malformed args at compile time', () => {
+    const diagnostics = checkStory(
+      {
+        format: 'lp-story-source',
+        id: 'bad-camera',
+        version: 1,
+        title: 'bad-camera',
+        entry: 'main',
+        scenes: {
+          main: {
+            commands: [
+              { op: 'command', name: 'camera.zoom', args: { scale: 'big' } },
+              { op: 'command', name: 'camera.pan', args: { dx: 'left' } },
+              { op: 'end' },
+            ],
+          },
+        },
+      },
+      { customCommands: ['camera.zoom', 'camera.pan'], commandMetadata: CAMERA_COMMAND_METADATA },
+    );
+    expect(diagnostics).toHaveLength(2);
+    expect(diagnostics[0]).toMatchObject({
+      code: 'E_COMMAND_ARGS',
+      severity: 'error',
+      path: ['scenes', 'main', 'commands', 0, 'args', 'scale'],
+    });
+    expect(diagnostics[1]).toMatchObject({
+      code: 'E_COMMAND_ARGS',
+      severity: 'error',
+      path: ['scenes', 'main', 'commands', 1, 'args', 'dx'],
+    });
   });
 });
 
