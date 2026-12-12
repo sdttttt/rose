@@ -18,6 +18,12 @@ export interface LayerHandle {
 export interface LayerService {
   readonly root: HTMLElement;
   readonly stage: HTMLElement;
+  /**
+   * The visual-scene wrapper (backgrounds, cg, characters, GL canvas). The
+   * camera plugin transforms this element; text, choices, and UI live
+   * outside it so subtitles never scale with camera effects.
+   */
+  readonly scene: HTMLElement;
   get(name: LayerName): HTMLElement;
   create(name: string, options?: { zIndex?: number; interactive?: boolean }): LayerHandle;
 }
@@ -34,18 +40,41 @@ const LAYER_Z: Record<LayerName, number> = {
   transition: 70,
 };
 
-/** Owns the layer elements under the scaled stage. */
+/** The visual-scene wrapper: backgrounds, cg, characters (and a GL canvas). */
+export const SCENE_LAYER_Z = 5;
+
 export class LayerStack implements LayerService {
   private readonly layers = new Map<string, HTMLElement>();
+
+  /** Wrapper around bg/cg/chars (+ a GL canvas): the camera transform target. */
+  readonly scene: HTMLElement;
 
   constructor(
     readonly root: HTMLElement,
     readonly stage: HTMLElement,
   ) {
+    // The scene wrapper holds everything the camera moves: backgrounds, cg,
+    // characters, and (in the GL presentation) the WebGL canvas. Text,
+    // choices, UI, and transitions stay outside so camera effects never
+    // scale subtitles or buttons.
+    this.scene = this.createSceneWrapper();
     for (const name of Object.keys(LAYER_Z) as LayerName[]) {
       const element = this.createLayer(name, LAYER_Z[name], false);
       this.layers.set(name, element);
+      (name === 'bg' || name === 'cg' || name === 'chars' ? this.scene : stage).appendChild(
+        element,
+      );
     }
+  }
+
+  /** Creates the visual-scene wrapper the camera plugin transforms. */
+  private createSceneWrapper(): HTMLElement {
+    const element = document.createElement('div');
+    element.className = 'lp-layer';
+    element.dataset.layer = 'scene';
+    element.style.zIndex = String(SCENE_LAYER_Z);
+    this.stage.appendChild(element);
+    return element;
   }
 
   get(name: LayerName): HTMLElement {

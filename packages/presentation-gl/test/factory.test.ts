@@ -61,7 +61,13 @@ describe('DomPresentation with a GL stage factory', () => {
 
     const canvas = root.querySelector('canvas');
     expect(canvas).not.toBeNull();
-    expect(presentation.stageElement.firstElementChild).toBe(canvas);
+    // The GL canvas mounts inside the scene wrapper (the camera target),
+    // below the bg layer (canvas z 5 < bg z 10 within the wrapper).
+    const scene = presentation.layers.scene;
+    expect(scene.contains(canvas)).toBe(true);
+    const canvasZ = Number(canvas.style.zIndex);
+    const bgZ = Number(scene.querySelector('[data-layer="bg"]')?.style.zIndex ?? '10');
+    expect(canvasZ).toBeLessThan(bgZ);
 
     env.setSize(960, 540);
     expect(presentation.stageElement.style.getPropertyValue('--lp-scale')).toBe('0.5');
@@ -92,10 +98,11 @@ describe('DomPresentation with a GL stage factory', () => {
     });
 
     expect(stage.capture()).toEqual({ background: null, characters: {} });
-    expect(stageElement.firstElementChild?.tagName).toBe('CANVAS');
-    expect(stageElement.firstElementChild?.className).toBe('lp-gl-canvas');
+    const canvas = layers.scene.querySelector('canvas');
+    expect(canvas).not.toBeNull();
+    expect(canvas?.className).toBe('lp-gl-canvas');
     stage.dispose();
-    expect(stageElement.querySelector('canvas')).toBeNull();
+    expect(layers.scene.querySelector('canvas')).toBeNull();
   });
 
   it('DomStage remains available from presentation-dom for hosts that want it', () => {

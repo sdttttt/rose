@@ -29,6 +29,13 @@ const BG_FALLBACK_MS = 520;
 const CHARACTER_FALLBACK_MS = 420;
 /** Matches the DOM stage's dark placeholder (`#0b1022`). */
 const PLACEHOLDER_TINT: [number, number, number] = [11 / 255, 16 / 255, 34 / 255];
+/**
+ * Canvas z *within the scene wrapper*: below every visual layer (bg starts
+ * at 10). Deliberately not `SCENE_LAYER_Z` — that constant ranks the wrapper
+ * itself within the stage; this ranks the canvas within the wrapper. The
+ * values coincidentally match.
+ */
+const GL_CANVAS_Z = 5;
 
 interface BgSlotState {
   assetId: string | null;
@@ -78,9 +85,9 @@ export class GlStage implements StagePort {
     this.canvas.style.position = 'absolute';
     this.canvas.style.width = `${options.design.width}px`;
     this.canvas.style.height = `${options.design.height}px`;
-    this.canvas.style.zIndex = '5';
-    const stageElement = options.layers.stage;
-    stageElement.insertBefore(this.canvas, stageElement.firstChild);
+    this.canvas.style.zIndex = String(GL_CANVAS_Z);
+    // Inside the scene wrapper so camera effects move the GL canvas too.
+    options.layers.scene.appendChild(this.canvas);
 
     this.renderer = new GlRenderer({
       canvas: this.canvas,

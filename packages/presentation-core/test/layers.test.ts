@@ -3,15 +3,26 @@ import { LayerStack } from '../src/layers';
 import { createStageRoot } from './helpers';
 
 describe('LayerStack', () => {
-  it('creates built-in layers in z order', () => {
+  it('creates the scene wrapper and built-in layers in z order', () => {
     const { root, stage } = createStageRoot();
     const layers = new LayerStack(root, stage);
 
-    expect(stage.children).toHaveLength(7);
+    // Stage children: the scene wrapper + text/choices/ui/transition layers.
+    expect(stage.children).toHaveLength(5);
+    expect(layers.scene.dataset.layer).toBe('scene');
+    expect(layers.scene.style.zIndex).toBe('5');
+    // Visual layers live inside the scene wrapper (the camera transform target).
+    expect(layers.scene.children).toHaveLength(3);
+    expect(layers.scene.contains(layers.get('bg'))).toBe(true);
+    expect(layers.scene.contains(layers.get('cg'))).toBe(true);
+    expect(layers.scene.contains(layers.get('chars'))).toBe(true);
     expect(layers.get('bg').dataset.layer).toBe('bg');
     expect(layers.get('bg').style.zIndex).toBe('10');
     expect(layers.get('transition').style.zIndex).toBe('70');
     expect(layers.get('ui').style.zIndex).toBe('60');
+    // UI layers stay outside the scene wrapper.
+    expect(layers.scene.contains(layers.get('text'))).toBe(false);
+    expect(layers.scene.contains(layers.get('choices'))).toBe(false);
   });
 
   it('creates custom layers with a default or explicit z-index', () => {

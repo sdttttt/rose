@@ -103,10 +103,10 @@ const plugin: Plugin = {
 
 **表现层令牌**（`@rose/presentation-dom` 导出，仅 DOM 宿主存在）：
 
-| 令牌                | 服务                                                                          |
-| ------------------- | ----------------------------------------------------------------------------- |
-| `LayerServiceToken` | 图层栈：内置 `bg/cg/chars/text/choices/ui/transition`，可 `create()` 自定义层 |
-| `InputControlToken` | 临时禁用点击推进（模态框打开时）                                              |
+| 令牌                | 服务                                                                                                                                                                                                       |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `LayerServiceToken` | 图层栈：内置 `bg/cg/chars/text/choices/ui/transition`（`get()`），可 `create()` 自定义层；另有只读 `scene` wrapper——bg/cg/chars 与 GL canvas 所在的视觉场景层、镜头效果的作用目标（不在 `get()` 命名层内） |
+| `InputControlToken` | 临时禁用点击推进（模态框打开时）                                                                                                                                                                           |
 
 依赖其他插件服务的插件应使用 `tryGet` 并优雅降级（参考 `default-ui`），因为宿主可能 `disableBuiltins`。
 

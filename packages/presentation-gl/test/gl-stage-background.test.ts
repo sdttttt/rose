@@ -20,9 +20,13 @@ describe('GlStage backgrounds', () => {
     stage.dispose();
   });
 
-  it('places the canvas as the first stage child below every layer', () => {
-    const { stage, canvas, stageElement } = createGlStage();
-    expect(stageElement.firstElementChild).toBe(canvas);
+  it('places the canvas inside the scene wrapper below every layer', () => {
+    const { stage, canvas, layers } = createGlStage();
+    // Canvas lives in the scene wrapper, below the bg layer.
+    expect(layers.scene.contains(canvas)).toBe(true);
+    expect(Number(canvas.style.zIndex)).toBeLessThan(
+      Number(layers.scene.querySelector('[data-layer="bg"]')?.style.zIndex ?? '10'),
+    );
     expect(canvas.style.zIndex).toBe('5');
     expect(canvas.style.position).toBe('absolute');
     stage.dispose();
