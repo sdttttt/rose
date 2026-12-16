@@ -128,6 +128,20 @@ runtime 在三个交互决策点用 `bail` 征询插件意见。**没有订阅�
 - 上下文提供 `sceneId`、`pc` 与只读 `vars`；
 - `say:show` 事件、历史记录与存档中的文本都是变换后的文本。
 
+## 舞台状态切片
+
+插件的语义视觉状态（镜头角度、滤镜、天气层强度）可以进存档：
+
+- `collectStageState?(): JsonValue | undefined` —— 存档时调用，返回值写入 `StageSnapshot.pluginStage[plugin.id]`；返回 `undefined` 则该插件不贡献切片，所有插件都为空时该键整体省略。
+- `applyStageState?(data, { instant })` —— restore 时调用，时机在 **stage 快照应用与 `restoreSaveData` 之后、`load:after` 与 `story:start` 之前**；`instant` 目前恒为 true（恢复不播动画）。
+
+规则：
+
+- 切片必须是纯 JSON；按 setup 顺序逐插件应用，抛错只记日志并继续，未知 id 忽略；
+- **`story:start` 复位处理器必须按 `payload.restore` 门控**（`if (!payload.restore) reset()`）：restore 也会发射 `story:start`，无条件复位会把你刚恢复出来的切片打回去（参考 history/camera 的写法）；
+- 视觉状态要用 JS 侧单一事实源（参考 camera 的 `commit()` 模式），不要从 DOM 样式反解析；
+- 瞬态动画（闪光、震屏）不属于切片，只持久化"停机时依然成立"的状态。
+
 ## 可选服务与端口
 
 **AssetLoader（可选端口）**：`AssetLoaderToken` 服务提供 `preload(assetIds, { onProgress })` 与 `unload(assetIds?)`，用于加载画面与场景预热。`@rose/web` 默认注入 `WebAssetLoader`（`@rose/assets-web`）；宿主可用 `assetLoader` 选项替换或传 `false` 关闭。核心从不要求预加载，使用方应 `tryGet(AssetLoaderToken)` 并优雅降级。

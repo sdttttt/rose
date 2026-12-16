@@ -21,6 +21,13 @@ export interface CharacterSnapshot {
 export interface StageSnapshot {
   background: { assetId: string } | null;
   characters: Record<string, CharacterSnapshot | null>;
+  /**
+   * Plugin-contributed visual state keyed by plugin id (see
+   * `Plugin.collectStageState` / `applyStageState`). The core copies it
+   * verbatim; each plugin applies its own slice after the stage snapshot
+   * during a restore. Parsers must ignore unknown keys.
+   */
+  pluginStage?: Record<string, JsonValue>;
 }
 
 /** Background music state, including playback position for restore. */

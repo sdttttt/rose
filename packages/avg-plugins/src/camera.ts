@@ -37,8 +37,11 @@
  * zoom/pan/reset jump to their targets (skip semantics), shake lands on its
  * base. A handler that ignores the signal would deadlock the run loop.
  *
- * Camera state is presentation state — never captured into saves. `load:after`
- * and `story:start` snap it back to identity instantly.
+ * Save model: the framing `{ scale, x, y }` is semantic stage state — it is
+ * contributed through `collectStageState` / `applyStageState`, so a loaded
+ * save restores the exact framing. A fresh run (`story:start` with
+ * `restore: false`) still snaps back to identity; the restore flag gates the
+ * reset so it cannot clobber the restored slice.
  */
 
 import type { CancellationToken, CommandMetadata, JsonValue, Plugin } from '@rose/plugin-sdk';
@@ -62,6 +65,26 @@ interface CameraState {
 }
 
 const IDENTITY: CameraState = { scale: 1, x: 0, y: 0 };
+
+/** Parses a stage slice produced by `collectStageState` (versioned, v1). */
+function parseFraming(data: JsonValue): CameraState | null {
+  if (typeof data !== 'object' || data === null) return null;
+  const record = data as Record<string, JsonValue>;
+  const scale = record['scale'];
+  const x = record['x'];
+  const y = record['y'];
+  if (
+    typeof scale !== 'number' ||
+    typeof x !== 'number' ||
+    typeof y !== 'number' ||
+    !Number.isFinite(scale) ||
+    !Number.isFinite(x) ||
+    !Number.isFinite(y)
+  ) {
+    return null;
+  }
+  return { scale, x, y };
+}
 
 const CAMERA_COMMANDS = ['camera.shake', 'camera.zoom', 'camera.pan', 'camera.reset'] as const;
 
@@ -177,6 +200,9 @@ function createEffectToken(external: CancellationToken): EffectToken {
 export function createCameraPlugin(options: CameraOptions = {}): Plugin {
   const defaultIntensity = options.shakeIntensity ?? 14;
   const defaultDuration = options.durationMs ?? 420;
+  // Assigned by setup; the save hooks below delegate to these.
+  let collectState: (() => JsonValue) | undefined;
+  let applyState: ((data: JsonValue) => void) | undefined;
   return {
     id: 'avg.camera',
     order: 63,
@@ -196,6 +222,21 @@ export function createCameraPlugin(options: CameraOptions = {}): Plugin {
       // forced final frame that `animate` applies on abort.
       let fence = 0;
       let active: { cancel(): void } | null = null;
+
+      // Delegates for the save hooks on the plugin object below, which run
+      // outside setup but only after it completed (PluginHost guarantees it).
+      collectState = () => ({ v: 1, scale: state.scale, x: state.x, y: state.y });
+      applyState = (data) => {
+        const parsed = parseFraming(data);
+        if (!parsed) {
+          context.log.warn('camera: invalid stage slice; keeping identity');
+          snapToIdentity();
+          return;
+        }
+        // Restores never animate: snap straight onto the saved framing.
+        replaceActive();
+        commit(parsed);
+      };
 
       const commit = (next: CameraState): void => {
         state = next;
@@ -365,16 +406,27 @@ export function createCameraPlugin(options: CameraOptions = {}): Plugin {
         ),
       );
 
-      // Camera state is presentation state: a fresh run or a loaded save snaps
-      // it back to identity instantly. Both events fire on a restore, so the
-      // reset runs twice — it is idempotent.
-      context.track(context.runtime.on('load:after', snapToIdentity));
-      context.track(context.runtime.on('story:start', snapToIdentity));
+      // A fresh run snaps back to identity; on a restore the framework
+      // applies the saved framing through applyStageState instead, so the
+      // reset must stay gated on the restore flag.
+      context.track(
+        context.runtime.on('story:start', (payload) => {
+          if (!payload.restore) snapToIdentity();
+        }),
+      );
 
       context.track(() => {
         scene.style.transform = '';
         scene.style.transformOrigin = '';
       });
+    },
+
+    collectStageState() {
+      return collectState?.();
+    },
+
+    applyStageState(data) {
+      applyState?.(data);
     },
   };
 }

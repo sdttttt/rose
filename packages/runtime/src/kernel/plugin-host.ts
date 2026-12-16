@@ -21,6 +21,7 @@ import type {
   RuntimeStatus,
   ServiceRegistry,
   ServiceToken,
+  StageSnapshot,
   StorageAdapter,
 } from '@rose/plugin-sdk';
 import { CancellationSource } from '../engine/cancellation';
@@ -254,6 +255,42 @@ export class PluginHost {
         state.plugin.restoreSaveData(pluginData);
       } catch (error) {
         this.options.logger.error(`Plugin restoreSaveData failed: ${state.plugin.id}`, error);
+      }
+    }
+  }
+
+  /**
+   * Collects plugin stage slices for a save snapshot. A failing plugin is
+   * logged and skipped; undefined when no plugin contributes anything.
+   */
+  collectStageState(): Record<string, JsonValue> | undefined {
+    const result: Record<string, JsonValue> = {};
+    for (const state of this.states) {
+      if (!state.plugin.collectStageState) continue;
+      try {
+        const data = state.plugin.collectStageState();
+        if (data !== undefined) result[state.plugin.id] = data;
+      } catch (error) {
+        this.options.logger.error(`Plugin collectStageState failed: ${state.plugin.id}`, error);
+      }
+    }
+    return Object.keys(result).length > 0 ? result : undefined;
+  }
+
+  /**
+   * Applies stage slices collected by this host's plugins, in setup order.
+   * Slices whose plugin is gone are ignored; errors are logged and skipped.
+   */
+  async applyStageState(stage: StageSnapshot): Promise<void> {
+    const slices = stage.pluginStage;
+    if (!slices) return;
+    for (const state of this.states) {
+      const slice = slices[state.plugin.id];
+      if (slice === undefined || !state.plugin.applyStageState) continue;
+      try {
+        await state.plugin.applyStageState(slice, { instant: true });
+      } catch (error) {
+        this.options.logger.error(`Plugin applyStageState failed: ${state.plugin.id}`, error);
       }
     }
   }

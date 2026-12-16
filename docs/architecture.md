@@ -52,13 +52,15 @@ interface ExecutionState {
 
 三个交互决策点以 `policy:*` bail 策略事件开放给插件（推进征询在 presentation 层、逐行跳过与选项过滤在解释器内）；skip 否决随 `pending.allowSkip` 持久化，选项过滤只能引用可见集合内的 id。无订阅者时行为与无策略机制一致，存档确定性不受影响。契约见 `docs/plugin-contract.md`。
 
+命令可声明 `interact: true` 成为**可存档交互**：park 为 `pending.kind:'plugin'` 快照（命令名 + args），settle 时重跑 handler，挂起期间可存档；读档按 restoreSaveData → handler 重放的顺序回放。插件的视觉状态经 `collectStageState` / `applyStageState` 以 `StageSnapshot.pluginStage` 切片进存档，restore 在 stage 快照与 pluginData 之后、`story:start` 之前应用。
+
 ## 存档
 
 `SaveRecordV1` 保存：
 
 - 故事 id / version / fingerprint；
-- 执行状态（含 pending 台词/选项/等待）；
-- 舞台语义快照（背景 + 立绘槽位，不存 DOM）；
+- 执行状态（含 pending 台词/选项/等待/插件交互）；
+- 舞台语义快照（背景 + 立绘槽位 + 各插件的 `pluginStage` 切片，不存 DOM）；
 - BGM assetId / 位置 / loop；
 - 各插件的 `pluginData`（历史等）。
 

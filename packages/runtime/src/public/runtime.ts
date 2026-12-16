@@ -284,13 +284,15 @@ export class Runtime implements RuntimeFacade {
       );
     }
     const pluginData = this.pluginHost.collectSaveData();
+    const stage = this.ports.stage.capture();
+    const pluginStage = this.pluginHost.collectStageState();
     return {
       format: 'lp-save',
       schemaVersion: 1,
       savedAt: this.ports.clock.now(),
       story: { ...this.storyInfo },
       execution: this.snapshotExecution(this.state),
-      stage: this.ports.stage.capture(),
+      stage: pluginStage === undefined ? stage : { ...stage, pluginStage },
       audio: this.ports.audio.capture(),
       ...(Object.keys(pluginData).length === 0 ? {} : { pluginData }),
     };
@@ -468,6 +470,10 @@ export class Runtime implements RuntimeFacade {
       await this.ports.stage.apply(record.stage, { instant: true });
       await this.ports.audio.restore(record.audio);
       this.pluginHost.restoreSaveData(record.pluginData ?? {});
+      // Plugin stage slices apply after plugin data (a slice may depend on
+      // it) and before story:start, whose fresh-run reset handlers must gate
+      // on the restore flag to avoid clobbering the restored slices.
+      await this.pluginHost.applyStageState(record.stage);
       this.pluginHost.hooks.emit('load:after', { storyId: this.compiled.id });
 
       if (this.state.finished) {

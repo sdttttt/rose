@@ -358,7 +358,7 @@ describe('camera plugin', () => {
     expect(layers.scene.style.transform).toBe('translate(0px, 0px) scale(1.5)');
   });
 
-  it('restores snap the camera back to identity', async () => {
+  it('restores the saved camera framing from the stage slice', async () => {
     const layers = new LayerStack(document.createElement('div'), document.createElement('div'));
     const presenter = new ParkPresenter();
     const story = makeStory([
@@ -376,14 +376,16 @@ describe('camera plugin', () => {
     await waitFor(() => presenter.pending !== null);
     expect(layers.scene.style.transform).toBe('translate(0px, 0px) scale(1.5)');
     const record = harness.runtime.capture();
+    expect(record.stage.pluginStage?.['avg.camera']).toMatchObject({ scale: 1.5, x: 0, y: 0 });
     presenter.resolvePending();
     await finished;
     void running;
 
+    // Pretend something reset the framing while the runtime sat idle; the
+    // restore must bring the saved framing back (not snap to identity).
+    layers.scene.style.transform = 'translate(0px, 0px) scale(1)';
     await harness.runtime.restore(record);
-    // Camera state is presentation state, never captured: a load snaps it
-    // back to identity instantly (through `load:after` / `story:start`).
-    expect(layers.scene.style.transform).toBe('translate(0px, 0px) scale(1)');
+    expect(layers.scene.style.transform).toBe('translate(0px, 0px) scale(1.5)');
     presenter.resolvePending();
   });
 
@@ -455,6 +457,44 @@ describe('screen-effects plugin', () => {
     expect(layers.get('avg-fx')).toBeDefined();
     await harness.runtime.destroy();
     expect(() => layers.get('avg-fx')).toThrow();
+  });
+
+  it('restores a persistent tint from the stage slice', async () => {
+    const layers = new LayerStack(document.createElement('div'), document.createElement('div'));
+    const presenter = new ParkPresenter();
+    const story = makeStory([
+      { op: 'command', name: 'fx.tint', args: { color: '#001133', opacity: 0.4, durationMs: 50 } },
+      { op: 'say', text: 'tinted' },
+      { op: 'end' },
+    ]);
+    const harness = createTestHarness({
+      story,
+      presenter: presenter as never,
+      plugins: [layerProvider(layers, 'lp'), createScreenEffectsPlugin()],
+    });
+    await harness.runtime.ready;
+    const { running, finished } = startWithPump(harness);
+    await waitFor(() => presenter.pending !== null);
+    const fx = layers.get('avg-fx');
+    expect(fx.style.background).toBe('#001133');
+
+    const record = harness.runtime.capture();
+    expect(record.stage.pluginStage?.['avg.screen-effects']).toEqual({
+      v: 1,
+      color: '#001133',
+      opacity: 0.4,
+    });
+    presenter.resolvePending();
+    await finished;
+    void running;
+
+    // Pretend the layer was cleared while idle; the restore brings the wash
+    // back from the snapshot.
+    fx.style.background = 'transparent';
+    fx.style.opacity = '0';
+    await harness.runtime.restore(record);
+    expect(fx.style.background).toBe('#001133');
+    expect(fx.style.opacity).toBe('0.4');
   });
 });
 

@@ -186,4 +186,20 @@ export interface Plugin {
   /** Returns JSON data stored under this plugin id in save records. */
   collectSaveData?(): JsonValue | undefined;
   restoreSaveData?(data: JsonValue): void;
+  /**
+   * Semantic visual state this plugin wants preserved across saves (for
+   * example a camera framing or an active tint). Must be JSON; it lands in
+   * `StageSnapshot.pluginStage` under this plugin's id. Return undefined
+   * when there is nothing worth preserving.
+   */
+  collectStageState?(): JsonValue | undefined;
+  /**
+   * Applies this plugin's slice after a restore has applied the stage
+   * snapshot (and plugin data, so the slice may depend on it). `instant` is
+   * always true today: restores never animate. Runs before `load:after` and
+   * before `story:start` — reset-on-fresh-run handlers must check the
+   * `story:start` payload's `restore` flag so they do not clobber the
+   * restored slice.
+   */
+  applyStageState?(data: JsonValue, options: { instant: boolean }): void | Promise<void>;
 }
