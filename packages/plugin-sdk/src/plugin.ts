@@ -18,7 +18,7 @@ import type {
 } from './ports';
 import type { CommandRegistry } from './commands';
 import type { HookRegistry } from './hooks';
-import type { ServiceRegistry } from './services';
+import type { ServiceRegistry, ServiceToken } from './services';
 import type { TextTransformRegistry } from './transform';
 import type { WasmBridge } from './wasm';
 
@@ -149,8 +149,22 @@ export interface Plugin {
    * declares any other value, so hosts never run mismatched plugins.
    */
   apiVersion?: 1;
-  /** Lower numbers set up earlier. Built-ins use 10/20/30/40; UI uses 90. */
+  /**
+   * Tie-breaker among plugins whose dependencies are already satisfied:
+   * lower numbers set up earlier within one scheduling round (default 100,
+   * ties keep registration order). Dependency edges from `requires` always
+   * win over `order`.
+   */
   order?: number;
+  /**
+   * Services that must exist before `setup()` runs. The host schedules the
+   * plugin after the plugins providing these tokens have set up (regardless
+   * of `order`); when no plugin or host option ever provides a required
+   * token, the plugin is skipped with a warning instead of failing the
+   * runtime. Declare hard dependencies only — optional capabilities stay
+   * `services.tryGet` with graceful degradation.
+   */
+  requires?: readonly ServiceToken<unknown>[];
   setup(context: PluginContext): void | Promise<void>;
   teardown?(): void | Promise<void>;
   /** Returns JSON data stored under this plugin id in save records. */

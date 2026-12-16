@@ -23,4 +23,13 @@ export interface HookRegistry {
   ): () => void;
   on(event: string, handler: HookHandler): () => void;
   emit(event: string, payload?: unknown): void;
+  /**
+   * Policy dispatch for plugin-namespace events: handlers run in
+   * registration order and the first handler returning a value other than
+   * `undefined` short-circuits the dispatch, which returns that value
+   * (`undefined` when every handler passes). Synchronous, with the same
+   * per-handler error isolation as `emit`. Catalogued runtime events are
+   * broadcast-only and never short-circuit.
+   */
+  bail(event: string, payload?: unknown): unknown;
 }

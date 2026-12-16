@@ -42,13 +42,7 @@
  */
 
 import type { CancellationToken, CommandMetadata, JsonValue, Plugin } from '@rose/plugin-sdk';
-import {
-  animate,
-  easeOutCubic,
-  linear,
-  type Easing,
-  type LayerService,
-} from '@rose/presentation-core';
+import { animate, easeOutCubic, linear, type Easing } from '@rose/presentation-core';
 import { LayerServiceToken } from '@rose/presentation-dom';
 
 export interface CameraOptions {
@@ -186,9 +180,10 @@ export function createCameraPlugin(options: CameraOptions = {}): Plugin {
   return {
     id: 'avg.camera',
     order: 63,
+    requires: [LayerServiceToken],
     setup(context) {
-      const layers: LayerService | null = context.services.get(LayerServiceToken);
-      if (!layers) return;
+      // Declared as a hard dependency above, so the service always exists.
+      const layers = context.services.get(LayerServiceToken);
       // The scene wrapper (bg/cg/chars + GL canvas) is the camera's exclusive
       // transform target; text, choices, and UI live outside it and keep their
       // screen-space size during camera effects.

@@ -17,7 +17,6 @@
  */
 
 import type { JsonValue, Plugin } from '@rose/plugin-sdk';
-import type { LayerService } from '@rose/presentation-core';
 import { LayerServiceToken } from '@rose/presentation-dom';
 
 export interface QuizOption {
@@ -68,7 +67,6 @@ function defaultRender(
 
 export function createMinigameSlotPlugin(options: MinigameSlotOptions = {}): Plugin {
   const render = options.render ?? defaultRender;
-  let layers: LayerService | null = null;
 
   function parseSpec(raw: unknown): QuizSpec | null {
     if (typeof raw !== 'object' || raw === null) return null;
@@ -89,9 +87,10 @@ export function createMinigameSlotPlugin(options: MinigameSlotOptions = {}): Plu
   return {
     id: 'avg.minigame-slot',
     order: 66,
+    requires: [LayerServiceToken],
     setup(context) {
-      layers = context.services.get(LayerServiceToken);
-      if (!layers) return;
+      // Declared as a hard dependency above, so the service always exists.
+      const layers = context.services.get(LayerServiceToken);
       const handle = layers.create('avg-minigame', { zIndex: 55, interactive: true });
       context.track(() => handle.remove());
 

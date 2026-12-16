@@ -15,7 +15,8 @@
 const plugin: Plugin = {
   id: 'my-plugin',
   apiVersion: 1,        // 只允许 1；声明其他值会让 setup 直接失败
-  order: 60,            // 数字越小越先 setup；未声明视为 100
+  order: 60,            // 同一轮就绪插件内的排序提示；未声明视为 100
+  requires: [SaveServiceToken], // 声明硬依赖（可选；缺依赖时插件被跳过并警告）
   setup(context) { ... },
   teardown() { ... },                    // 逆序调用
   collectSaveData() { return ... },      // JSON 值，存入 SaveRecordV1.pluginData[id]
@@ -25,11 +26,13 @@ const plugin: Plugin = {
 
 规则：
 
-- `setup` 按 `order` 升序串行执行；`teardown` 与 `track()` 注册的清理函数逆序执行。
+- **setup 顺序由依赖图决定**：宿主按轮次调度——每一轮扫描剩余插件（按 `order` 升序、同 `order` 按注册顺序），凡是 `requires` 全部可用的插件就地执行；插件 setup 期间实际 `provide` 出的服务立即解锁其消费者（同一轮内排在后面的、或下一轮的）。没有任何 `requires` 时，结果与纯 `order` 升序排序完全一致。
+- `requires` 只用于**硬依赖**：所需 token 直到调度结束都无人提供（既无插件 provide、也不在宿主 `extraServices` 里）时，该插件被跳过并记录警告，runtime 继续启动；被跳过插件不产生存档数据。可选能力不要声明 `requires`，用 `services.tryGet` 优雅降级（参考 `default-ui` 对 save/settings/history 的处理）。
+- `teardown` 与 `track()` 注册的清理函数按 setup 的**逆序**执行——依赖图排序下这自动是逆拓扑序（消费者先于提供者被拆除）。
 - 每个插件有独立的 `context.signal`（teardown 时中止）和命名空间隔离的 `context.storage`（键前缀 `plugin:<id>:`）。
-- 内置插件顺序：settings 10、audio 20、save 30、history 40、debug 50（可选）、default-ui 90（`presentation-dom`）。第三方插件建议用 60–80。
+- 内置插件仍保留 order 提示值：settings 10、audio 20、save 30、history 40、debug 50（可选）、default-ui 90（`presentation-dom`）；跨插件依赖一律用 `requires` 表达，`order` 只做同层微调。
+- 任何插件 `setup` 抛错都会让 runtime 进入 `error` 状态，`runtime.ready` 以 rejection 结束；duplicate id 与 apiVersion 校验在**任何 setup 之前**完成（声明错误不会留下半套已启动的插件）。
 - `collectSaveData` / `restoreSaveData` 抛错只记日志，不会影响存档流程；但 pluginData 内容必须可 JSON 序列化，并**自带版本号字段**（例如 `{ v: 1, ... }`），runtime 不做 per-plugin 版本迁移。
-- 任何插件 `setup` 失败都会让 runtime 进入 `error` 状态，`runtime.ready` 以 rejection 结束。
 
 ## 事件目录
 
@@ -59,6 +62,15 @@ const plugin: Plugin = {
 | `debug:vars`      | `{ name, value }`                 | 调试服务写入变量（仅 debug 插件）            |
 
 未在此表（以及 `RuntimeEventPayloads`）中的事件名不是公开契约。插件可以使用自己的命名空间（如 `my-plugin:tick`），但需自担冲突风险。
+
+### 分发模式
+
+| 方法                         | 语义                                                                                                                              |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `emit`                       | 同步广播：监听器按注册顺序全部执行，返回值被忽略。目录内事件只用这一种。                                                          |
+| `hooks.bail(event, payload)` | 策略分发：监听器按注册顺序执行，**第一个返回非 `undefined` 值的监听器短路整个分发**，该值作为返回值（全通过则返回 `undefined`）。 |
+
+两种模式都有逐监听器错误隔离（抛错记日志、不影响其他监听器），且分发过程中退订是安全的（当前分发按快照执行）。`bail` 面向插件自有命名空间的策略事件（如“这个点击是否推进”“这个选项是否显示”）；`0`、`''`、`null` 是合法的短路值，想“通过”必须显式返回 `undefined`。
 
 ## 命令（剧本指令扩展）
 
@@ -108,7 +120,7 @@ const plugin: Plugin = {
 | `LayerServiceToken` | 图层栈：内置 `bg/cg/chars/text/choices/ui/transition`（`get()`），可 `create()` 自定义层；另有只读 `scene` wrapper——bg/cg/chars 与 GL canvas 所在的视觉场景层、镜头效果的作用目标（不在 `get()` 命名层内） |
 | `InputControlToken` | 临时禁用点击推进（模态框打开时）                                                                                                                                                                           |
 
-依赖其他插件服务的插件应使用 `tryGet` 并优雅降级（参考 `default-ui`），因为宿主可能 `disableBuiltins`。
+依赖其他插件服务的插件：**硬依赖**（缺了就无法工作，如 `default-ui` 对 `LayerServiceToken`）用 `requires` 声明，宿主会保证提供者先启动、缺依赖时跳过并警告；**可选能力**用 `tryGet` 并优雅降级（参考 `default-ui`），因为宿主可能 `disableBuiltins` 或在无 DOM 的核心 runtime 中运行。
 
 ## 稳定性承诺
 

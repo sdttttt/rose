@@ -1,9 +1,13 @@
 /**
  * Plugin host: setup/teardown lifecycle plus the registries plugins use.
  *
- * Built-in plugins are passed in by the runtime. Setup runs in ascending
- * `order`; teardown runs in reverse. Plugin storage is namespaced so two
- * plugins can safely reuse the same key names.
+ * Built-in plugins are passed in by the runtime. Setup order follows the
+ * dependency graph declared through `Plugin.requires`: every round runs the
+ * plugins whose required services are all available, in ascending `order`
+ * (ties keep registration order), and services provided during setup unlock
+ * their consumers on a later round. Plugins whose dependencies never appear
+ * are skipped with a warning. Teardown runs in reverse setup order. Plugin
+ * storage is namespaced so two plugins can safely reuse the same key names.
  */
 
 import type {
@@ -15,6 +19,7 @@ import type {
   PluginContext,
   RuntimeFacade,
   RuntimeStatus,
+  ServiceRegistry,
   ServiceToken,
   StorageAdapter,
 } from '@rose/plugin-sdk';
@@ -80,23 +85,16 @@ export class PluginHost {
 
   async setup(): Promise<void> {
     if (this.setupDone) return;
-    // Extra services (for example DOM layers) must exist before plugins run.
-    const services = this.options.extraServices ?? [];
-    for (const [token, value] of services) {
-      this.services.provide(token, value);
-    }
 
-    // Lower order starts first. Plugins without an order run last.
-    const sorted = this.options.plugins.toSorted(
-      (left, right) => (left.order ?? 100) - (right.order ?? 100),
-    );
-    const ids = new Set<string>();
-
-    for (const plugin of sorted) {
-      if (ids.has(plugin.id)) {
+    // Static validation happens before anything else runs, so a declaration
+    // bug can never leave half of the plugin list or half of the services
+    // behind.
+    const seen = new Set<string>();
+    for (const plugin of this.options.plugins) {
+      if (seen.has(plugin.id)) {
         throw new Error(`Duplicate plugin id: ${plugin.id}`);
       }
-      ids.add(plugin.id);
+      seen.add(plugin.id);
 
       // Declared API versions must match; a mismatch means the plugin was
       // built against a different contract and must not run at all.
@@ -106,36 +104,102 @@ export class PluginHost {
             `this runtime supports ${SUPPORTED_PLUGIN_API_VERSION}.`,
         );
       }
+    }
 
-      // Each plugin gets its own cancellation signal and storage namespace.
-      const source = new CancellationSource();
-      const disposables: Array<() => void> = [];
-      const context: PluginContext = {
-        runtime: this.options.runtime,
-        commands: this.commands,
-        hooks: this.hooks,
-        services: this.services,
-        textTransforms: this.textTransforms,
-        host: this.options.host,
-        storage: namespacedStorage(this.options.host.storage, plugin.id),
-        signal: source.token,
-        log: this.options.logger,
-        track(disposable) {
-          disposables.push(disposable);
-        },
-      };
+    // Extra services (for example DOM layers) must exist before plugins run.
+    const extraServices = this.options.extraServices ?? [];
+    for (const [token, value] of extraServices) {
+      this.services.provide(token, value);
+    }
 
-      const state: PluginState = { plugin, context, source, disposables };
-      this.states.push(state);
-      try {
-        await plugin.setup(context);
-      } catch (error) {
-        this.options.logger.error(`Plugin setup failed: ${plugin.id}`, error);
-        throw error;
+    // Scheduling is a fixpoint over what plugins actually provide. Each
+    // round scans the remaining plugins in `order` sequence and runs those
+    // whose `requires` are all available right now; tokens provided during
+    // setup become available immediately and unlock their consumers within
+    // the same round or a later one. The loop ends when a full round makes
+    // no progress, and the plugins still pending then wait on services that
+    // nobody provides — they are skipped with a warning. Without any
+    // `requires` this degenerates to the plain ascending-`order` sort.
+    const pending = this.options.plugins.toSorted(
+      (left, right) => (left.order ?? 100) - (right.order ?? 100),
+    );
+    const available = new Set(extraServices.map(([token]) => token.key));
+
+    while (pending.length > 0) {
+      let progress = false;
+      for (let index = 0; index < pending.length;) {
+        const plugin = pending[index]!;
+        const missing = this.unsatisfied(plugin, available);
+        if (missing.length > 0) {
+          index += 1;
+          continue;
+        }
+        pending.splice(index, 1);
+        await this.setupPlugin(plugin, available);
+        progress = true;
+      }
+      if (!progress) {
+        // Nothing ran and no service appeared this round: every remaining
+        // plugin waits on tokens that will never be provided.
+        for (const plugin of pending) {
+          const missing = this.unsatisfied(plugin, available).map((token) => `"${token.name}"`);
+          this.options.logger.warn(
+            `Plugin "${plugin.id}" skipped: missing required service ${missing.join(', ')}`,
+          );
+        }
+        break;
       }
     }
 
     this.setupDone = true;
+  }
+
+  /** Required tokens that are not available yet. */
+  private unsatisfied(plugin: Plugin, available: Set<symbol>): Array<ServiceToken<unknown>> {
+    return (plugin.requires ?? []).filter((token) => !available.has(token.key));
+  }
+
+  /** Builds one plugin's context and runs its setup. */
+  private async setupPlugin(plugin: Plugin, available: Set<symbol>): Promise<void> {
+    // Each plugin gets its own cancellation signal and storage namespace.
+    const source = new CancellationSource();
+    const disposables: Array<() => void> = [];
+    // Records what this plugin actually provides so the scheduler can
+    // unlock dependents; the registration itself lands in the shared
+    // registry, which still rejects duplicate tokens.
+    const provided = new Set<ServiceToken<unknown>>();
+    const services: ServiceRegistry = {
+      provide: (token, value) => {
+        provided.add(token);
+        return this.services.provide(token, value);
+      },
+      get: (token) => this.services.get(token),
+      tryGet: (token) => this.services.tryGet(token),
+    };
+    const context: PluginContext = {
+      runtime: this.options.runtime,
+      commands: this.commands,
+      hooks: this.hooks,
+      services,
+      textTransforms: this.textTransforms,
+      host: this.options.host,
+      storage: namespacedStorage(this.options.host.storage, plugin.id),
+      signal: source.token,
+      log: this.options.logger,
+      track(disposable) {
+        disposables.push(disposable);
+      },
+    };
+
+    const state: PluginState = { plugin, context, source, disposables };
+    this.states.push(state);
+    try {
+      await plugin.setup(context);
+    } catch (error) {
+      this.options.logger.error(`Plugin setup failed: ${plugin.id}`, error);
+      throw error;
+    }
+    for (const token of provided) available.add(token.key);
   }
 
   async teardown(): Promise<void> {

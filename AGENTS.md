@@ -99,7 +99,7 @@ CompiledStory（扁平指令、label -> pc、已解析目标、指纹）
 ### 插件
 
 - 插件通过 `createRuntime({ plugins })` 或 `createWebRuntime({ plugins })` 静态注册。
-- 内置插件顺序：settings 10、audio 20、save 30、history 40；默认 UI 是 order 90，位于 `presentation-dom`。
+- 内置插件：settings、audio、save、history（默认）；default-ui 位于 `presentation-dom`。setup 顺序由 `Plugin.requires` 依赖图决定（不动点调度：每轮运行依赖已就绪的插件，setup 中实际 provide 的服务即时解锁消费者；依赖始终缺失的插件跳过并警告），`order` 只是同轮内的排序提示。硬依赖用 `requires` 声明，可选能力用 `tryGet` 降级。
 - 可选调试设施：`createDebugPlugin()`（id `debug`，order 50，非默认开启）经内部 side-channel 暴露 `DebugServiceToken`（断点/单步/继续、jumpToLabel、setVar、快照订阅）；`DebugService` 契约在 `plugin-sdk`，闸门与通道是 `runtime` 内部模块。开发期面板在 `presentation-dom` 的 `./debug` 子路径、经 `@rose/web` 的 `./debug` 子路径动态加载，宿主应在 `import.meta.env.DEV` 分支中引入二者，保证生产构建不含调试代码。
 - `PluginContext` 提供 `host` 端口、按插件命名空间隔离的 `storage`、command/hook/service 注册表，以及用于统一注销的 `track()`。
 - `collectSaveData()` / `restoreSaveData()` 负责把插件状态存入 `SaveRecordV1.pluginData`。

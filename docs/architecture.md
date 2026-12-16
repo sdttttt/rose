@@ -67,7 +67,8 @@ Web 端由 `IndexedDbStorage` 存储 JSON 字符串，键为 `save:auto` / `save
 ```ts
 interface Plugin {
   id: string;
-  order?: number;
+  order?: number; // 同轮就绪插件内的排序提示
+  requires?: ServiceToken[]; // 硬依赖：提供者先行，缺依赖则跳过并警告
   setup(ctx: PluginContext): void | Promise<void>;
   teardown?(): void | Promise<void>;
   collectSaveData?(): JsonValue | undefined;
@@ -75,7 +76,7 @@ interface Plugin {
 }
 ```
 
-- setup 按 order 升序串行；teardown 逆序。
+- setup 顺序由依赖图决定：宿主按轮次调度，每轮执行 `requires` 全部可用的插件（同轮内按 `order` 升序），setup 中实际 provide 的服务解锁消费者；调度结束时依赖仍缺失的插件被跳过并警告。teardown 按 setup 逆序（自动为逆拓扑序）。
 - context 记录插件注册的 service / command / hook，统一注销。
 - 插件异常通过 `runtime:error` 上报，不拖垮引擎。
 - 内置插件：settings(10) / audio(20) / save(30) / history(40)；default-ui(90) 由 `presentation-dom` 提供。

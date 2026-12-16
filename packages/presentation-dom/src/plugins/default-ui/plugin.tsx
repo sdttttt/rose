@@ -50,7 +50,9 @@ export function createDefaultUiPlugin(): Plugin {
   return {
     id: 'default-ui',
     order: 90,
+    requires: [LayerServiceToken],
     setup(context) {
+      // Declared as a hard dependency above, so the service always exists.
       const layers = context.services.get(LayerServiceToken);
       const input = context.services.tryGet(InputControlToken);
       const save = context.services.tryGet(SaveServiceToken);

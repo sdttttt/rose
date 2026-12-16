@@ -40,6 +40,25 @@ export class HookRegistryImpl implements HookRegistry {
     }
   }
 
+  bail(event: string, payload?: unknown): unknown {
+    const set = this.handlers.get(event);
+    if (!set) return undefined;
+    // Copy the set so handlers may unsubscribe while being called.
+    for (const handler of [...set]) {
+      let result: unknown;
+      try {
+        result = handler(payload);
+      } catch (error) {
+        this.onError?.(error);
+        continue;
+      }
+      // Anything other than `undefined` settles the dispatch. Note this
+      // deliberately differs from cordis, where `null` and `false` also bail.
+      if (result !== undefined) return result;
+    }
+    return undefined;
+  }
+
   clear(): void {
     this.handlers.clear();
   }

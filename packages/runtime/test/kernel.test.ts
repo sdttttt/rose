@@ -134,29 +134,49 @@ describe('PluginHost lifecycle', () => {
     expect(abortedAtTeardown).toBe(true);
   });
 
-  it('rejects duplicate plugin ids', async () => {
+  it('rejects duplicate plugin ids before any setup runs', async () => {
+    let setups = 0;
     const { host } = createHost([
-      { id: 'same', setup() {} },
-      { id: 'same', setup() {} },
+      {
+        id: 'same',
+        setup() {
+          setups += 1;
+        },
+      },
+      {
+        id: 'same',
+        setup() {
+          setups += 1;
+        },
+      },
     ]);
     await expect(host.setup()).rejects.toThrow('Duplicate plugin id: same');
+    expect(setups).toBe(0);
   });
 
   it('rejects plugins declaring an unsupported apiVersion', async () => {
-    const { host, logger } = createHost([
+    let setups = 0;
+    const { host } = createHost([
       {
         id: 'future',
         // Cast: the type intentionally only allows 1; simulate a v2 plugin.
         apiVersion: 2 as never,
-        setup() {},
+        setup() {
+          setups += 1;
+        },
       },
-      { id: 'healthy', setup() {} },
+      {
+        id: 'healthy',
+        setup() {
+          setups += 1;
+        },
+      },
     ]);
     await expect(host.setup()).rejects.toThrow(
       'Unsupported plugin apiVersion: future declares 2, this runtime supports 1.',
     );
-    // Setup aborted before the healthy plugin ran.
-    expect(logger).toBeDefined();
+    // Validation runs before any setup, so nothing was initialized.
+    expect(setups).toBe(0);
   });
 
   it('accepts plugins that declare the supported apiVersion or omit it', async () => {
@@ -228,6 +248,146 @@ describe('PluginHost lifecycle', () => {
     expect(
       errors.some((entry) => String(entry[0]).includes('Plugin teardown failed: throwing')),
     ).toBe(true);
+  });
+});
+
+describe('PluginHost dependency scheduling', () => {
+  it('runs a plugin after the provider of its required service regardless of order', async () => {
+    const token = createServiceToken<string>('dep-scheduling');
+    const order: string[] = [];
+    const { host } = createHost([
+      {
+        id: 'consumer',
+        order: 10,
+        requires: [token],
+        setup() {
+          order.push('consumer');
+        },
+      },
+      {
+        id: 'provider',
+        order: 20,
+        setup(context) {
+          order.push('provider');
+          context.track(context.services.provide(token, 'ready'));
+        },
+      },
+    ]);
+    await host.setup();
+    expect(order).toEqual(['provider', 'consumer']);
+  });
+
+  it('satisfies requires from services provided in the same round', async () => {
+    const token = createServiceToken<string>('same-round');
+    let seen: string | undefined;
+    const { host } = createHost([
+      {
+        id: 'provider',
+        setup(context) {
+          context.services.provide(token, 'value');
+        },
+      },
+      {
+        id: 'consumer',
+        requires: [token],
+        setup(context) {
+          seen = context.services.get(token);
+        },
+      },
+    ]);
+    await host.setup();
+    expect(seen).toBe('value');
+  });
+
+  it('satisfies requires from extra services', async () => {
+    const token = createServiceToken<string>('extra-dep');
+    let ran = false;
+    const { host } = createHost(
+      [
+        {
+          id: 'consumer',
+          requires: [token],
+          setup(context) {
+            ran = true;
+            expect(context.services.get(token)).toBe('injected');
+          },
+        },
+      ],
+      { extraServices: [[token as never, 'injected']] },
+    );
+    await host.setup();
+    expect(ran).toBe(true);
+  });
+
+  it('skips plugins whose required service is never provided', async () => {
+    const token = createServiceToken<string>('never-provided');
+    const { logger, warnings } = recordingLogger();
+    const ran: string[] = [];
+    const { host } = createHost(
+      [
+        {
+          id: 'greedy',
+          requires: [token],
+          setup() {
+            ran.push('greedy');
+          },
+          collectSaveData: () => ({ v: 1 }),
+        },
+        {
+          id: 'independent',
+          setup() {
+            ran.push('independent');
+          },
+        },
+      ],
+      { logger },
+    );
+    await host.setup();
+    expect(ran).toEqual(['independent']);
+    expect(
+      warnings.some((entry) =>
+        String(entry[0]).includes(
+          'Plugin "greedy" skipped: missing required service "never-provided"',
+        ),
+      ),
+    ).toBe(true);
+    // Skipped plugins contribute no save data.
+    expect(host.collectSaveData()).toEqual({});
+    // Teardown still completes for the plugins that ran.
+    await expect(host.teardown()).resolves.toBeUndefined();
+  });
+
+  it('skips plugins transitively when their provider is skipped', async () => {
+    const token = createServiceToken<string>('cascade');
+    const missing = createServiceToken<string>('cascade-root');
+    const { logger, warnings } = recordingLogger();
+    const ran: string[] = [];
+    const { host } = createHost(
+      [
+        {
+          id: 'leaf',
+          requires: [token],
+          setup() {
+            ran.push('leaf');
+          },
+        },
+        {
+          id: 'middle',
+          requires: [missing],
+          setup(context) {
+            ran.push('middle');
+            context.services.provide(token, 'value');
+          },
+        },
+      ],
+      { logger },
+    );
+    await host.setup();
+    expect(ran).toEqual([]);
+    expect(warnings.some((entry) => String(entry[0]).includes('Plugin "middle" skipped'))).toBe(
+      true,
+    );
+    expect(warnings.some((entry) => String(entry[0]).includes('Plugin "leaf" skipped'))).toBe(true);
   });
 });
 
@@ -370,6 +530,61 @@ describe('PluginHost registries', () => {
     await host.teardown();
     host.hooks.emit('event');
     expect(calls).toEqual(['first', 'second']);
+  });
+
+  it('bails on the first handler returning a value and isolates errors', async () => {
+    const { logger, errors } = recordingLogger();
+    const { host } = createHost([], { logger });
+    const calls: string[] = [];
+    expect(host.hooks.bail('policy', 1)).toBeUndefined();
+
+    host.hooks.on('policy', (payload) => {
+      calls.push('first');
+      expect(payload).toBe(1);
+      return undefined;
+    });
+    host.hooks.on('policy', () => {
+      calls.push('second');
+      throw new Error('bail handler failed');
+    });
+    host.hooks.on('policy', () => {
+      calls.push('third');
+      return 'decision';
+    });
+    host.hooks.on('policy', () => {
+      calls.push('fourth');
+      return 'never';
+    });
+    expect(host.hooks.bail('policy', 1)).toBe('decision');
+    expect(calls).toEqual(['first', 'second', 'third']);
+    expect(errors.some((entry) => String(entry[0]).includes('Hook error'))).toBe(true);
+
+    // Falsy but defined results still settle the dispatch.
+    const falsy = createHost([], { logger });
+    falsy.host.hooks.on('zero', () => 0);
+    falsy.host.hooks.on('zero', () => 'never');
+    falsy.host.hooks.on('nothing', () => null);
+    expect(falsy.host.hooks.bail('zero')).toBe(0);
+    expect(falsy.host.hooks.bail('nothing')).toBeNull();
+
+    // Unsubscribing during a bail dispatch affects the next dispatch only.
+    const lateCalls: string[] = [];
+    const off = host.hooks.on('late', () => {
+      lateCalls.push('first');
+      off();
+      return 'bailed';
+    });
+    host.hooks.on('late', () => {
+      lateCalls.push('second');
+    });
+    expect(host.hooks.bail('late')).toBe('bailed');
+    expect(lateCalls).toEqual(['first']);
+    // The second dispatch only sees the remaining handler.
+    expect(host.hooks.bail('late')).toBeUndefined();
+    expect(lateCalls).toEqual(['first', 'second']);
+
+    await host.teardown();
+    expect(host.hooks.bail('late')).toBeUndefined();
   });
 });
 

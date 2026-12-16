@@ -41,6 +41,7 @@ export function createCinematicPlugin(options: CinematicOptions = {}): Plugin {
   return {
     id: 'avg.cinematic',
     order: 65,
+    requires: [LayerServiceToken],
     setup(context) {
       layers = context.services.get(LayerServiceToken);
       const input = context.services.tryGet(InputControlToken);

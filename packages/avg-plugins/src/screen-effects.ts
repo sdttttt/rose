@@ -15,7 +15,7 @@
  */
 
 import type { JsonValue, Plugin } from '@rose/plugin-sdk';
-import { animate, easeOutCubic, type LayerService } from '@rose/presentation-core';
+import { animate, easeOutCubic } from '@rose/presentation-core';
 import { LayerServiceToken } from '@rose/presentation-dom';
 
 export interface ScreenEffectsOptions {
@@ -31,7 +31,6 @@ export function createScreenEffectsPlugin(options: ScreenEffectsOptions = {}): P
   const flashColor = options.flashColor ?? '#ffffff';
   const defaultDuration = options.durationMs ?? 380;
   const tintOpacity = options.tintOpacity ?? 0.25;
-  let layers: LayerService | null = null;
 
   function asArgs(raw: unknown): Record<string, JsonValue> {
     return typeof raw === 'object' && raw !== null ? (raw as Record<string, JsonValue>) : {};
@@ -50,9 +49,10 @@ export function createScreenEffectsPlugin(options: ScreenEffectsOptions = {}): P
   return {
     id: 'avg.screen-effects',
     order: 64,
+    requires: [LayerServiceToken],
     setup(context) {
-      layers = context.services.get(LayerServiceToken);
-      if (!layers) return;
+      // Declared as a hard dependency above, so the service always exists.
+      const layers = context.services.get(LayerServiceToken);
       const handle = layers.create('avg-fx', { zIndex: 65 });
       context.track(() => handle.remove());
       const fxLayer = handle.element;
