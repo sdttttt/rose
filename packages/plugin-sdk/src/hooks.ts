@@ -8,13 +8,20 @@
  * private event namespaces, but only catalogued events are a stable contract.
  */
 
-import type { RuntimeEventName, RuntimeEventPayloads } from './events';
+import type {
+  RuntimeEventName,
+  RuntimeEventPayloads,
+  RuntimePolicyName,
+  RuntimePolicyResults,
+} from './events';
 
 export type HookHandler = (payload: unknown) => void;
 
 /**
  * Subscribes to runtime events. Catalogued events (`RuntimeEventName`) get a
- * typed payload; any other string is allowed but carries no contract.
+ * typed payload; any other string is allowed but carries no contract. Policy
+ * events (`RuntimePolicyName`) are dispatched with `bail`, so handlers may
+ * return a verdict.
  */
 export interface HookRegistry {
   on<K extends RuntimeEventName>(
@@ -23,6 +30,11 @@ export interface HookRegistry {
   ): () => void;
   on(event: string, handler: HookHandler): () => void;
   emit(event: string, payload?: unknown): void;
+  /** Typed variant for the catalogued policy events; see `RuntimePolicyResults`. */
+  bail<K extends RuntimePolicyName>(
+    event: K,
+    payload: RuntimeEventPayloads[K],
+  ): RuntimePolicyResults[K] | undefined;
   /**
    * Policy dispatch for plugin-namespace events: handlers run in
    * registration order and the first handler returning a value other than

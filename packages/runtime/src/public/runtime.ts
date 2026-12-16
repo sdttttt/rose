@@ -17,13 +17,17 @@ import {
   type DebugSnapshot,
   type DialogueLine,
   type ExecutionSnapshot,
+  type HookRegistry,
   type JsonValue,
   type Logger,
   type PendingChoiceView,
   type PendingSnapshot,
   type Plugin,
+  type RuntimeEventPayloads,
   type RuntimeFacade,
   type RuntimeModes,
+  type RuntimePolicyName,
+  type RuntimePolicyResults,
   type RuntimeStatus,
   type RuntimeStoryInfo,
   type SaveRecordV1,
@@ -193,6 +197,17 @@ export class Runtime implements RuntimeFacade {
 
   on(event: string, handler: (payload: unknown) => void): () => void {
     return this.pluginHost.hooks.on(event, handler);
+  }
+
+  /** Dispatches a policy event and returns the short-circuit verdict. */
+  bail<K extends RuntimePolicyName>(
+    event: K,
+    payload: RuntimeEventPayloads[K],
+  ): RuntimePolicyResults[K] | undefined;
+  bail(event: string, payload?: unknown): unknown;
+  bail(event: string, payload?: unknown): unknown {
+    const hooks: HookRegistry = this.pluginHost.hooks;
+    return hooks.bail(event, payload);
   }
 
   /** Starts a run. The promise resolves when the run ends, not when it begins. */
@@ -573,6 +588,7 @@ export class Runtime implements RuntimeFacade {
       const outcome = await this.ports.presenter.say(pending.line, {
         token,
         instant: pending.instant,
+        ...(pending.allowSkip === undefined ? {} : { allowSkip: pending.allowSkip }),
       });
       if (token.aborted) return;
       this.ports.audio.stopVoice();
@@ -646,7 +662,23 @@ export class Runtime implements RuntimeFacade {
         // Advance first, then park the run until the presenter settles the line.
         state.pc += 1;
         const line = this.applyTextTransforms(this.makeLine(instruction), state);
-        state.pending = { kind: 'say', line, instant: false };
+        // Skip mode hands pacing to the presenter; a policy verdict may spare
+        // this line. The verdict is decided once here and travels inside the
+        // pending snapshot so restores replay the same presentation.
+        const skipVetoed =
+          this.modes.skip &&
+          this.pluginHost.hooks.bail('policy:skip-line', {
+            sceneId: state.sceneId,
+            pc: state.pc,
+            ...(line.speakerName === undefined ? {} : { speaker: line.speakerName }),
+            text: line.text,
+          }) === false;
+        state.pending = {
+          kind: 'say',
+          line,
+          instant: false,
+          ...(skipVetoed ? { allowSkip: false } : {}),
+        };
         this.pluginHost.hooks.emit('say:show', {
           sceneId: state.sceneId,
           speaker: line.speakerName,
@@ -676,14 +708,26 @@ export class Runtime implements RuntimeFacade {
           });
           return true;
         }
+        // A policy may reorder or remove visible options by id. Synthetic
+        // options are impossible by construction: jump targets come from the
+        // story, so a verdict can only ever reference known ids.
+        let visible = options;
+        const verdict = this.pluginHost.hooks.bail('policy:choice-filter', {
+          ...(instruction.prompt === undefined ? {} : { prompt: instruction.prompt }),
+          options: options.map((option) => ({ id: option.id, text: option.text })),
+        });
+        if (verdict !== undefined) {
+          const filtered = this.resolveChoiceFilter(verdict, options, state.sceneId);
+          if (filtered) visible = filtered;
+        }
         state.pending = {
           kind: 'choice',
           ...(instruction.prompt === undefined ? {} : { prompt: instruction.prompt }),
-          options,
+          options: visible,
         };
         this.pluginHost.hooks.emit('choice:show', {
           prompt: instruction.prompt,
-          options: options.map((option) => ({ id: option.id, text: option.text })),
+          options: visible.map((option) => ({ id: option.id, text: option.text })),
         });
         return true;
       }
@@ -834,6 +878,47 @@ export class Runtime implements RuntimeFacade {
     });
   }
 
+  /**
+   * Validates a `policy:choice-filter` verdict: it must be a non-empty array
+   * of known option ids without duplicates, and may only reorder or remove
+   * entries. Anything else logs a warning and keeps the original set — an
+   * empty verdict would park the run on a choice with no options at all.
+   */
+  private resolveChoiceFilter(
+    verdict: string[],
+    options: PendingChoiceView[],
+    sceneId: string,
+  ): PendingChoiceView[] | null {
+    if (!Array.isArray(verdict)) {
+      this.logger.warn('Choice filter verdict must be an array of option ids; keeping all options');
+      return null;
+    }
+    const byId = new Map(options.map((option) => [option.id, option]));
+    const seen = new Set<string>();
+    const filtered: PendingChoiceView[] = [];
+    for (const id of verdict) {
+      const option = typeof id === 'string' ? byId.get(id) : undefined;
+      if (!option || seen.has(option.id)) {
+        this.logger.warn(
+          'Choice filter verdict contains an unknown or duplicate id; keeping all options',
+          {
+            sceneId,
+          },
+        );
+        return null;
+      }
+      seen.add(option.id);
+      filtered.push(option);
+    }
+    if (filtered.length === 0) {
+      this.logger.warn('Choice filter verdict removed every option; keeping all options', {
+        sceneId,
+      });
+      return null;
+    }
+    return filtered;
+  }
+
   private commandContext(token: CancellationToken) {
     const state = this.state;
     if (!state) throw new RuntimeError('E_NOT_STARTED', 'Runtime has no active state.');
@@ -902,7 +987,11 @@ export class Runtime implements RuntimeFacade {
   private snapshotPending(pending: Pending | null): PendingSnapshot | null {
     if (!pending) return null;
     if (pending.kind === 'say') {
-      return { kind: 'say', line: { ...pending.line } };
+      return {
+        kind: 'say',
+        line: { ...pending.line },
+        ...(pending.allowSkip === undefined ? {} : { allowSkip: pending.allowSkip }),
+      };
     }
     if (pending.kind === 'choice') {
       return {
@@ -921,7 +1010,12 @@ export class Runtime implements RuntimeFacade {
   private pendingFromSnapshot(pending: PendingSnapshot | null): Pending | null {
     if (!pending) return null;
     if (pending.kind === 'say') {
-      return { kind: 'say', line: { ...pending.line }, instant: true };
+      return {
+        kind: 'say',
+        line: { ...pending.line },
+        instant: true,
+        ...(pending.allowSkip === undefined ? {} : { allowSkip: pending.allowSkip }),
+      };
     }
     if (pending.kind === 'choice') {
       for (const option of pending.options) {

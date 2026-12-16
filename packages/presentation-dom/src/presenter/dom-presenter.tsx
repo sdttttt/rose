@@ -18,7 +18,7 @@ import type {
   SayOutcome,
 } from '@rose/plugin-sdk';
 import { clear } from '../dom/dom';
-import { InputRouter } from '../input/router';
+import { InputRouter, type AdvanceInput } from '../input/router';
 import type { LayerService } from '@rose/presentation-core';
 import { Typewriter } from './typewriter';
 
@@ -32,6 +32,11 @@ export interface DomPresenterOptions {
   clock: Clock;
   root: HTMLElement;
   getPreferences?: () => PresentationPreferences;
+  /**
+   * Consults interaction policies before acting (wired to `runtime.bail` by
+   * the web bootstrap). Absent means every policy passes.
+   */
+  bail?: (event: string, payload: unknown) => unknown;
 }
 
 interface ActiveSay {
@@ -40,6 +45,9 @@ interface ActiveSay {
   offAbort: () => void;
   typingDone: boolean;
   settled: boolean;
+  /** False when a skip-line policy spared this line from skip mode. */
+  allowSkip: boolean;
+  speakerId?: string;
   autoTimer: number | null;
   skipTimer: number | null;
 }
@@ -90,14 +98,14 @@ export class DomPresenter implements PresenterPort {
     this.typewriter = new Typewriter(options.clock);
     this.input = new InputRouter({
       root: options.root,
-      onAdvance: () => this.advance(),
+      onAdvance: (input) => this.advance(input),
     });
   }
 
   /** Shows a line and resolves when the player advances or a timer fires. */
   say(
     line: DialogueLine,
-    options: { token: CancellationToken; instant?: boolean },
+    options: { token: CancellationToken; instant?: boolean; allowSkip?: boolean },
   ): Promise<SayOutcome> {
     this.finishSay('abort');
     this.dialogue.hidden = false;
@@ -120,6 +128,8 @@ export class DomPresenter implements PresenterPort {
         offAbort: () => {},
         typingDone: false,
         settled: false,
+        allowSkip: options.allowSkip !== false,
+        ...(line.speakerId === undefined ? {} : { speakerId: line.speakerId }),
         autoTimer: null,
         skipTimer: null,
       };
@@ -137,7 +147,7 @@ export class DomPresenter implements PresenterPort {
         },
       });
 
-      if (this.modes.skip) {
+      if (this.modes.skip && active.allowSkip) {
         this.typewriter.completeNow();
       }
     });
@@ -223,7 +233,7 @@ export class DomPresenter implements PresenterPort {
     this.modes = { ...modes };
     const active = this.activeSay;
     if (!active) return;
-    if (modes.skip) {
+    if (modes.skip && active.allowSkip) {
       this.typewriter.completeNow();
     }
     if (active.typingDone) this.schedule(active);
@@ -249,8 +259,12 @@ export class DomPresenter implements PresenterPort {
     this.choices.remove();
   }
 
-  /** First click finishes typing; the next click advances the line. */
-  private advance(): void {
+  /**
+   * First click finishes typing; the next click advances the line. Only the
+   * real advance consults `policy:advance` — completing the typewriter must
+   * always feel responsive, and a veto there would read as a dead click.
+   */
+  private advance(input: AdvanceInput): void {
     if (this.activeChoice) return;
     const active = this.activeSay;
     if (!active || active.settled) return;
@@ -258,6 +272,13 @@ export class DomPresenter implements PresenterPort {
       this.typewriter.completeNow();
       return;
     }
+    const verdict = this.options.bail?.('policy:advance', {
+      source: input.source,
+      ...(input.x === undefined ? {} : { x: input.x }),
+      ...(input.y === undefined ? {} : { y: input.y }),
+      ...(active.speakerId === undefined ? {} : { speakerId: active.speakerId }),
+    });
+    if (verdict === false) return;
     this.finishSay('advance');
   }
 
@@ -265,13 +286,15 @@ export class DomPresenter implements PresenterPort {
   private schedule(active: ActiveSay): void {
     if (active.settled || !active.typingDone) return;
     this.clearTimers(active);
-    if (this.modes.skip) {
+    if (this.modes.skip && active.allowSkip) {
       active.skipTimer = this.options.clock.setTimeout(() => {
         this.finishSay('skip');
       }, 40);
       return;
     }
-    if (this.modes.auto) {
+    // A skip-vetoed line waits for input even in skip mode; auto pacing only
+    // applies when skip is off entirely.
+    if (!this.modes.skip && this.modes.auto) {
       const preferences = this.options.getPreferences?.() ?? DEFAULT_PREFERENCES;
       active.autoTimer = this.options.clock.setTimeout(() => {
         this.finishSay('auto');

@@ -26,6 +26,11 @@ export interface DomPresentationOptions {
   design?: DesignSize;
   theme?: Partial<ThemeTokens>;
   getPreferences?: () => PresentationPreferences;
+  /**
+   * Consults interaction policies (wired to `runtime.bail` by the web
+   * bootstrap) before the presenter acts; see `DomPresenterOptions`.
+   */
+  bail?: (event: string, payload: unknown) => unknown;
   /** Replaces the DOM stage (backgrounds and characters) with a custom StagePort. */
   stageFactory?: StageFactory;
 }
@@ -75,6 +80,7 @@ export class DomPresentation {
       clock: options.clock,
       root: this.viewport,
       ...(options.getPreferences === undefined ? {} : { getPreferences: options.getPreferences }),
+      ...(options.bail === undefined ? {} : { bail: options.bail }),
     });
     this.input = {
       setEnabled: (enabled: boolean) => this.presenter.setInputEnabled(enabled),

@@ -159,6 +159,7 @@ export class FakeEnv implements EnvPort {
 export class FakePresenter implements PresenterPort {
   readonly says: DialogueLine[] = [];
   readonly sayInstants: boolean[] = [];
+  readonly sayAllowSkips: Array<boolean | undefined> = [];
   readonly choices: Array<{ prompt?: string; options: ChoiceView[] }> = [];
   readonly choiceAnswers: string[] = [];
   modes = { auto: false, skip: false };
@@ -166,10 +167,11 @@ export class FakePresenter implements PresenterPort {
 
   say(
     line: DialogueLine,
-    options?: { token: CancellationToken; instant?: boolean },
+    options?: { token: CancellationToken; instant?: boolean; allowSkip?: boolean },
   ): Promise<SayOutcome> {
     this.says.push(line);
     this.sayInstants.push(options?.instant ?? false);
+    this.sayAllowSkips.push(options?.allowSkip);
     return Promise.resolve('advance');
   }
 

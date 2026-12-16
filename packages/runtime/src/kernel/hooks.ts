@@ -5,7 +5,13 @@
  * forwards it to the logger supplied by the plugin host.
  */
 
-import type { HookHandler, HookRegistry } from '@rose/plugin-sdk';
+import type {
+  HookHandler,
+  HookRegistry,
+  RuntimeEventPayloads,
+  RuntimePolicyName,
+  RuntimePolicyResults,
+} from '@rose/plugin-sdk';
 
 export class HookRegistryImpl implements HookRegistry {
   private handlers = new Map<string, Set<HookHandler>>();
@@ -40,6 +46,11 @@ export class HookRegistryImpl implements HookRegistry {
     }
   }
 
+  bail<K extends RuntimePolicyName>(
+    event: K,
+    payload: RuntimeEventPayloads[K],
+  ): RuntimePolicyResults[K] | undefined;
+  bail(event: string, payload?: unknown): unknown;
   bail(event: string, payload?: unknown): unknown {
     const set = this.handlers.get(event);
     if (!set) return undefined;

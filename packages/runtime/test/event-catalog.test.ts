@@ -10,7 +10,12 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import type { RuntimeEventName, RuntimeEventPayloads } from '@rose/plugin-sdk';
+import type {
+  RuntimeEventName,
+  RuntimeEventPayloads,
+  RuntimePolicyName,
+  RuntimePolicyResults,
+} from '@rose/plugin-sdk';
 import { createTestHarness } from '../src/testing';
 import { makeStory } from './helpers';
 
@@ -19,8 +24,9 @@ function cataloguedEvents(): string[] {
   const here = dirname(fileURLToPath(import.meta.url));
   const source = readFileSync(resolve(here, '../../plugin-sdk/src/events.ts'), 'utf8');
   const names: string[] = [];
-  for (const match of source.matchAll(/^  '([a-z:]+)':/gmu)) names.push(match[1] ?? '');
-  return names.filter((name) => name.length > 0);
+  for (const match of source.matchAll(/^  '([a-z:-]+)':/gmu)) names.push(match[1] ?? '');
+  // `RuntimePolicyResults` repeats the policy names; one catalog entry each.
+  return [...new Set(names.filter((name) => name.length > 0))];
 }
 
 describe('runtime event catalog', () => {
@@ -135,6 +141,9 @@ describe('runtime event catalog', () => {
         'load:after',
         'load:before',
         'mode:change',
+        'policy:advance',
+        'policy:choice-filter',
+        'policy:skip-line',
         'runtime:destroy',
         'runtime:error',
         'runtime:ready',
@@ -148,6 +157,28 @@ describe('runtime event catalog', () => {
         'story:start',
       ].toSorted(),
     );
+  });
+
+  it('keeps the policy list in sync with the catalog', () => {
+    // Every policy event must be catalogued, and the result map must cover
+    // exactly the policy set — the bail verdict contract depends on both.
+    const policies: readonly RuntimePolicyName[] = [
+      'policy:advance',
+      'policy:choice-filter',
+      'policy:skip-line',
+    ];
+    const catalog = new Set(cataloguedEvents());
+    for (const policy of policies) {
+      expect(catalog.has(policy), `policy not catalogued: ${policy}`).toBe(true);
+    }
+    const results: Record<RuntimePolicyName, unknown> = {
+      'policy:advance': false,
+      'policy:choice-filter': ['a'],
+      'policy:skip-line': false,
+    };
+    expect(Object.keys(results)).toHaveLength(policies.length);
+    const check: RuntimePolicyResults['policy:choice-filter'] = ['a'];
+    expect(check).toEqual(['a']);
   });
 
   it('exposes typed payloads for every catalogued event', () => {

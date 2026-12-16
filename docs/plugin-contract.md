@@ -38,28 +38,31 @@ const plugin: Plugin = {
 
 `runtime.on(event, handler)` 与 `context.hooks.on(event, handler)` 对目录内事件提供**类型化 payload**。发射是同步广播：handler 不应阻塞、返回值被忽略、单个 handler 抛错不影响其他 handler、不得修改收到的 payload。
 
-| 事件              | Payload                           | 说明                                         |
-| ----------------- | --------------------------------- | -------------------------------------------- |
-| `runtime:ready`   | `undefined`                       | 所有插件 `setup()` 完成之后                  |
-| `runtime:destroy` | `undefined`                       | teardown 开始前；之后 runtime 不可用         |
-| `runtime:error`   | `unknown`                         | 一次运行失败的错误对象；`start()` 会 rethrow |
-| `story:start`     | `{ sceneId, restore }`            | 一次运行开始；`restore: true` 表示从存档恢复 |
-| `story:end`       | `{ sceneId }`                     | 运行到达 `end` 或入口场景末尾                |
-| `scene:enter`     | `{ sceneId }`                     | 解释器进入场景；读档不触发                   |
-| `scene:exit`      | `{ sceneId }`                     | 跨场景跳转离开场景                           |
-| `say:show`        | `{ sceneId, speaker?, text, at }` | 一句台词即将交给 Presenter                   |
-| `choice:show`     | `{ prompt?, options }`            | 选项即将显示；`when`/`once` 过滤已完成       |
-| `choice:select`   | `{ id, text }`                    | 玩家选中了一个选项                           |
-| `command:before`  | `{ name, args }`                  | 插件命令即将执行；运行阻塞直到完成           |
-| `command:after`   | `{ name, args }`                  | 插件命令成功完成                             |
-| `mode:change`     | `{ auto, skip }`                  | 自动/快进模式变化                            |
-| `load:before`     | `{ storyId }`                     | 存档即将被校验并应用                         |
-| `load:after`      | `{ storyId }`                     | 舞台、音频、插件数据已恢复，运行即将继续     |
-| `save:before`     | `{ slot }`                        | 存档即将写入槽位                             |
-| `save:after`      | `{ slot }`                        | 存档已写入存储                               |
-| `settings:change` | `GameSettings`                    | 设置变化（settings 插件）                    |
-| `debug:paused`    | `{ sceneId, pc }`                 | 调试闸门在断点或单步后暂停（仅 debug 插件）  |
-| `debug:vars`      | `{ name, value }`                 | 调试服务写入变量（仅 debug 插件）            |
+| 事件                   | Payload                           | 说明                                         |
+| ---------------------- | --------------------------------- | -------------------------------------------- |
+| `runtime:ready`        | `undefined`                       | 所有插件 `setup()` 完成之后                  |
+| `runtime:destroy`      | `undefined`                       | teardown 开始前；之后 runtime 不可用         |
+| `runtime:error`        | `unknown`                         | 一次运行失败的错误对象；`start()` 会 rethrow |
+| `story:start`          | `{ sceneId, restore }`            | 一次运行开始；`restore: true` 表示从存档恢复 |
+| `story:end`            | `{ sceneId }`                     | 运行到达 `end` 或入口场景末尾                |
+| `scene:enter`          | `{ sceneId }`                     | 解释器进入场景；读档不触发                   |
+| `scene:exit`           | `{ sceneId }`                     | 跨场景跳转离开场景                           |
+| `say:show`             | `{ sceneId, speaker?, text, at }` | 一句台词即将交给 Presenter                   |
+| `choice:show`          | `{ prompt?, options }`            | 选项即将显示；`when`/`once` 与策略过滤已完成 |
+| `choice:select`        | `{ id, text }`                    | 玩家选中了一个选项                           |
+| `command:before`       | `{ name, args }`                  | 插件命令即将执行；运行阻塞直到完成           |
+| `command:after`        | `{ name, args }`                  | 插件命令成功完成                             |
+| `mode:change`          | `{ auto, skip }`                  | 自动/快进模式变化                            |
+| `load:before`          | `{ storyId }`                     | 存档即将被校验并应用                         |
+| `load:after`           | `{ storyId }`                     | 舞台、音频、插件数据已恢复，运行即将继续     |
+| `save:before`          | `{ slot }`                        | 存档即将写入槽位                             |
+| `save:after`           | `{ slot }`                        | 存档已写入存储                               |
+| `settings:change`      | `GameSettings`                    | 设置变化（settings 插件）                    |
+| `debug:paused`         | `{ sceneId, pc }`                 | 调试闸门在断点或单步后暂停（仅 debug 插件）  |
+| `debug:vars`           | `{ name, value }`                 | 调试服务写入变量（仅 debug 插件）            |
+| `policy:advance`       | `{ source, x?, y?, speakerId? }`  | **策略点**：点击/按键即将推进本行（bail）    |
+| `policy:skip-line`     | `{ sceneId, pc, speaker?, text }` | **策略点**：快进模式即将略过本行（bail）     |
+| `policy:choice-filter` | `{ prompt?, options }`            | **策略点**：选项集合即将显示（bail）         |
 
 未在此表（以及 `RuntimeEventPayloads`）中的事件名不是公开契约。插件可以使用自己的命名空间（如 `my-plugin:tick`），但需自担冲突风险。
 
@@ -67,10 +70,27 @@ const plugin: Plugin = {
 
 | 方法                         | 语义                                                                                                                              |
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `emit`                       | 同步广播：监听器按注册顺序全部执行，返回值被忽略。目录内事件只用这一种。                                                          |
+| `emit`                       | 同步广播：监听器按注册顺序全部执行，返回值被忽略。目录内除策略点外的事件只用这一种。                                              |
 | `hooks.bail(event, payload)` | 策略分发：监听器按注册顺序执行，**第一个返回非 `undefined` 值的监听器短路整个分发**，该值作为返回值（全通过则返回 `undefined`）。 |
 
-两种模式都有逐监听器错误隔离（抛错记日志、不影响其他监听器），且分发过程中退订是安全的（当前分发按快照执行）。`bail` 面向插件自有命名空间的策略事件（如“这个点击是否推进”“这个选项是否显示”）；`0`、`''`、`null` 是合法的短路值，想“通过”必须显式返回 `undefined`。
+两种模式都有逐监听器错误隔离（抛错记日志、不影响其他监听器），且分发过程中退订是安全的（当前分发按快照执行）。`bail` 用于插件自有命名空间的策略事件与下文的三个官方策略点；`0`、`''`、`null` 是合法的短路值，想“通过”必须显式返回 `undefined`。
+
+### 策略点（policy）
+
+runtime 在三个交互决策点用 `bail` 征询插件意见。**没有订阅者时行为与无策略机制完全一致**；返回值语义如下（类型见 `RuntimePolicyName` / `RuntimePolicyResults`）：
+
+| 策略                   | 触发时机                                                        | 返回 `false` / 返回值                                                                                          | 典型用途                                                            |
+| ---------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `policy:advance`       | 点击或空格/回车即将**推进**当前台词时（由 presentation 层征询） | `false` = 否决本次推进，点击被吞掉。**打字未完成时的“完成打字”点击不征询**                                     | 冷却时间、限时推进、区域点击（pointer 附带 root 内归一化坐标 0..1） |
+| `policy:skip-line`     | skip 模式下某行即将被快进时（仅在 skip 开启时征询）             | `false` = 本行按常规呈现（打字 + 等待输入）；否决随 pending 持久化进存档                                       | “只跳过已读”（见 `avg.seen-tracker` 的 `skipUnread`）               |
+| `policy:choice-filter` | 选项通过 `when`/`once` 过滤、即将显示时                         | 返回**可见选项 id 的字符串数组**，可重排/移除；返回其他任何值（未知 id、重复、空、非数组）都会警告并保留原集合 | 动态选项、自定义排序、限时选项前置                                  |
+
+规则：
+
+- 策略点同步征询，handler 必须同步返回；重活应提前算好缓存结果。
+- 订阅与广播事件相同：`context.hooks.on('policy:advance', handler)`；handler 签名拿到类型化 payload，**返回值只在 bail 分发中有意义**。
+- `choice-filter` 不能合成新选项（跳转目标来自剧本，只能引用可见集合内的 id）。
+- skip 否决的裁决发生在台词创建时刻，并写入存档（`pending.allowSkip`），读档回放保持同一呈现，不影响确定性。
 
 ## 命令（剧本指令扩展）
 

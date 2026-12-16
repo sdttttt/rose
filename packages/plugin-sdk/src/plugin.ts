@@ -7,7 +7,12 @@
 
 import type { JsonValue } from './json';
 import type { SaveRecordV1 } from './state';
-import type { RuntimeEventName, RuntimeEventPayloads } from './events';
+import type {
+  RuntimeEventName,
+  RuntimeEventPayloads,
+  RuntimePolicyName,
+  RuntimePolicyResults,
+} from './events';
 import type {
   AssetSource,
   AudioBackend,
@@ -93,6 +98,17 @@ export interface RuntimeFacade {
     handler: (payload: RuntimeEventPayloads[K]) => void,
   ): () => void;
   on(event: string, handler: (payload: unknown) => void): () => void;
+  /**
+   * Dispatches a policy event through the plugin hooks and returns the
+   * short-circuit value. The mirror of `on` for hosts and UI layers that
+   * need to consult policies (for example the presenter's advance check);
+   * plugins usually dispatch through `context.hooks` instead.
+   */
+  bail<K extends RuntimePolicyName>(
+    event: K,
+    payload: RuntimeEventPayloads[K],
+  ): RuntimePolicyResults[K] | undefined;
+  bail(event: string, payload?: unknown): unknown;
 }
 
 /** Host adapters injected by the application. */

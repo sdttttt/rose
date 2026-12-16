@@ -50,6 +50,8 @@ interface ExecutionState {
 
 `say` / `choice` / `wait` 进入 `pending`，由驱动循环等待 Presenter/Clock 完成；`bg` / `show` / `hide` / `fade` 在 await 前提交目标语义状态。读档/停止通过 `CancellationToken` 取消当前运行；所有 await 后都会检查 token，避免旧运行写新状态。
 
+三个交互决策点以 `policy:*` bail 策略事件开放给插件（推进征询在 presentation 层、逐行跳过与选项过滤在解释器内）；skip 否决随 `pending.allowSkip` 持久化，选项过滤只能引用可见集合内的 id。无订阅者时行为与无策略机制一致，存档确定性不受影响。契约见 `docs/plugin-contract.md`。
+
 ## 存档
 
 `SaveRecordV1` 保存：

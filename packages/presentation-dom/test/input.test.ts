@@ -104,3 +104,16 @@ describe('InputRouter', () => {
     expect(onAdvance).not.toHaveBeenCalled();
   });
 });
+
+describe('InputRouter advance input', () => {
+  it('passes the source and normalized tap position', () => {
+    const { root, onAdvance } = setup();
+    pointer(root, 'pointerdown', 20, 30);
+    pointer(root, 'pointerup', 25, 32);
+    // happy-dom reports a zero-sized rect, so no coordinates are attached.
+    expect(onAdvance).toHaveBeenCalledWith({ source: 'pointer' });
+
+    key(root, 'Enter');
+    expect(onAdvance).toHaveBeenLastCalledWith({ source: 'keyboard' });
+  });
+});

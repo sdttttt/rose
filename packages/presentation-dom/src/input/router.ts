@@ -5,9 +5,16 @@
  * `data-lp-ui` never advance the story.
  */
 
+/** One advance request, with the tap position normalized to the root (0..1). */
+export interface AdvanceInput {
+  source: 'pointer' | 'keyboard';
+  x?: number;
+  y?: number;
+}
+
 export interface InputRouterOptions {
   root: HTMLElement;
-  onAdvance: () => void;
+  onAdvance: (input: AdvanceInput) => void;
 }
 
 export class InputRouter {
@@ -50,7 +57,7 @@ export class InputRouter {
     if (!start || this.isUi(event.target)) return;
     const distance = Math.hypot(event.clientX - start.x, event.clientY - start.y);
     // Small movement counts as a tap; anything larger is a drag/scroll gesture.
-    if (distance <= 12) this.options.onAdvance();
+    if (distance <= 12) this.options.onAdvance(this.pointFrom(event));
   }
 
   private handleKeyDown(event: KeyboardEvent): void {
@@ -66,7 +73,18 @@ export class InputRouter {
       return;
     }
     event.preventDefault();
-    this.options.onAdvance();
+    this.options.onAdvance({ source: 'keyboard' });
+  }
+
+  /** Normalizes a tap into root-relative coordinates (0..1). */
+  private pointFrom(event: PointerEvent): AdvanceInput {
+    const rect = this.options.root.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return { source: 'pointer' };
+    return {
+      source: 'pointer',
+      x: (event.clientX - rect.left) / rect.width,
+      y: (event.clientY - rect.top) / rect.height,
+    };
   }
 
   /** UI controls must opt out of click-to-advance with this marker. */

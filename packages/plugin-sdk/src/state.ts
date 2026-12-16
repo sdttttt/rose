@@ -74,7 +74,12 @@ export interface PendingChoiceView extends ChoiceView {
 
 /** Pending work that the presenter or clock must settle before the run continues. */
 export type PendingSnapshot =
-  | { kind: 'say'; line: DialogueLine }
+  | {
+      kind: 'say';
+      line: DialogueLine;
+      /** False when a skip-line policy verdict spared this line; absent means skippable. */
+      allowSkip?: boolean;
+    }
   | { kind: 'choice'; prompt?: string; options: PendingChoiceView[] }
   | { kind: 'wait'; remainingMs: number };
 

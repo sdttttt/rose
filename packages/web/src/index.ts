@@ -122,6 +122,10 @@ export function createWebRuntime(options: CreateWebRuntimeOptions): Runtime {
       autoDelayMs: settings?.autoDelayMs ?? 900,
     };
   };
+  // Same late binding for interaction policies: the presenter consults them
+  // through the runtime's hook registry once it exists.
+  const bail = (event: string, payload: unknown): unknown =>
+    runtime?.bail(event, payload) ?? undefined;
 
   const presentationOptions: DomPresentationOptions = {
     root: options.root,
@@ -131,6 +135,7 @@ export function createWebRuntime(options: CreateWebRuntimeOptions): Runtime {
     design: compiled.design,
     ...(options.theme === undefined ? {} : { theme: options.theme }),
     getPreferences,
+    bail,
   };
   const presentation = (options.presentation ?? defaultPresentation)(presentationOptions);
 

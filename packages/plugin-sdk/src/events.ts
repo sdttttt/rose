@@ -10,7 +10,9 @@
  *
  * Emission is a synchronous broadcast: handlers must not block, return values
  * are ignored, one failing handler never stops the others, and handlers must
- * not mutate the payload they receive.
+ * not mutate the payload they receive. The `policy:*` events are the one
+ * exception — they are dispatched with `bail`, and a handler's return value
+ * is the verdict; see `RuntimePolicyResults`.
  */
 
 import type { JsonValue } from './json';
@@ -70,7 +72,38 @@ export interface RuntimeEventPayloads {
   'debug:paused': { sceneId: string; pc: number };
   /** The debug service wrote a story variable. */
   'debug:vars': { name: string; value: JsonValue };
+
+  /**
+   * A tap or Space/Enter is about to advance the current line. Dispatched
+   * with `bail`: returning `false` vetoes this single advance attempt.
+   */
+  'policy:advance': { source: 'pointer' | 'keyboard'; x?: number; y?: number; speakerId?: string };
+  /**
+   * Skip mode is about to fast-forward a line. Dispatched with `bail` when
+   * skip mode is on: returning `false` presents the line normally instead.
+   */
+  'policy:skip-line': { sceneId: string; pc: number; speaker?: string; text: string };
+  /**
+   * A choice is about to be shown, after `when`/`once` filtering.
+   * Dispatched with `bail`: returning a string array of visible option ids
+   * reorders/filters the set (synthetic options are rejected).
+   */
+  'policy:choice-filter': { prompt?: string; options: ChoiceView[] };
 }
 
 /** Union of every catalogued event name. */
 export type RuntimeEventName = keyof RuntimeEventPayloads & string;
+
+/** The catalogued events that are dispatched as policies (via `bail`). */
+export type RuntimePolicyName = 'policy:advance' | 'policy:skip-line' | 'policy:choice-filter';
+
+/**
+ * The short-circuit value each policy may return; `undefined` means "no
+ * opinion, keep the default behavior". See the policy docs for the exact
+ * verdict semantics per event.
+ */
+export interface RuntimePolicyResults {
+  'policy:advance': boolean;
+  'policy:skip-line': boolean;
+  'policy:choice-filter': string[];
+}

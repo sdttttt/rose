@@ -12,6 +12,12 @@ export interface PendingSay {
   line: DialogueLine;
   /** Restored lines are shown fully instead of replaying the typewriter. */
   instant: boolean;
+  /**
+   * False when a `policy:skip-line` verdict spared this line from skip mode;
+   * decided once at creation and persisted so restores replay the same
+   * presentation. Absent means skippable.
+   */
+  allowSkip?: boolean;
 }
 
 export interface PendingChoice {

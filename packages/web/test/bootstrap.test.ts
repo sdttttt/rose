@@ -286,3 +286,48 @@ describe('createWebRuntime', () => {
     await runtime.destroy();
   });
 });
+
+describe('policy wiring', () => {
+  it('routes presenter policy checks through the runtime hooks', async () => {
+    const root = createRoot();
+    const clock = new FakeClock();
+    const runtime = createWebRuntime({
+      root,
+      story,
+      clock,
+      storage: new MemoryStorage(),
+      audio: new FakeAudio(),
+      plugins: [
+        {
+          id: 'no-advance',
+          setup(context) {
+            context.track(context.hooks.on('policy:advance', () => false));
+          },
+        },
+      ],
+    });
+
+    const viewport = root.querySelector<HTMLElement>('.lp-viewport');
+    if (!viewport) throw new Error('missing viewport');
+    const running = runtime.start();
+    await waitFor(() => {
+      const dialogue = root.querySelector<HTMLElement>('.lp-dialogue');
+      return dialogue !== null && !dialogue.hidden;
+    });
+
+    // First tap completes the typewriter, the second would advance — but the
+    // policy vetoes it, so the run stays waiting on the same line.
+    pointer(viewport, 'pointerdown');
+    pointer(viewport, 'pointerup');
+    await waitFor(() => root.querySelector<HTMLElement>('.lp-text')?.textContent === 'hello');
+    pointer(viewport, 'pointerdown');
+    pointer(viewport, 'pointerup');
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(runtime.status).toBe('waiting');
+    expect(root.querySelector<HTMLElement>('.lp-dialogue')?.hidden).toBe(false);
+
+    runtime.stop();
+    await running.catch(() => {});
+    runtime.destroy();
+  });
+});

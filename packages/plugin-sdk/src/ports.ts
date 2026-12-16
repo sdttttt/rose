@@ -142,7 +142,15 @@ export interface StagePort {
 export interface PresenterPort {
   say(
     line: DialogueLine,
-    options: { token: CancellationToken; instant?: boolean },
+    options: {
+      token: CancellationToken;
+      instant?: boolean;
+      /**
+       * False when a `policy:skip-line` verdict presented this line even in
+       * skip mode: the presenter must not fast-forward it. Default true.
+       */
+      allowSkip?: boolean;
+    },
   ): Promise<SayOutcome>;
   choose(
     prompt: string | undefined,

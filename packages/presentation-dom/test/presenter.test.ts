@@ -1,9 +1,12 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DomPresenter } from '../src/presenter/dom-presenter';
 import { LayerStack } from '@rose/presentation-core';
 import { createCancellation, createStageRoot, pointer, TestClock } from './helpers';
 
-function setup(preferences = { textSpeed: 10, autoDelayMs: 500 }) {
+function setup(
+  preferences = { textSpeed: 10, autoDelayMs: 500 },
+  bail?: (event: string, payload: unknown) => unknown,
+) {
   const clock = new TestClock();
   const { root, stage } = createStageRoot();
   const layers = new LayerStack(root, stage);
@@ -12,6 +15,7 @@ function setup(preferences = { textSpeed: 10, autoDelayMs: 500 }) {
     clock,
     root,
     getPreferences: () => preferences,
+    ...(bail === undefined ? {} : { bail }),
   });
   return { clock, root, layers, presenter };
 }
@@ -264,5 +268,98 @@ describe('DomPresenter lifecycle', () => {
     pointer(root, 'pointerdown');
     pointer(root, 'pointerup');
     await expect(result).resolves.toBe('advance');
+  });
+});
+
+describe('DomPresenter policies', () => {
+  it('swallows taps while a policy vetoes the advance', async () => {
+    const bail = vi.fn(() => false);
+    const { root, presenter } = setup(undefined, bail);
+    const cancellation = createCancellation();
+    const result = presenter.say(
+      { text: 'vetoed', speakerId: 'narrator' },
+      { token: cancellation.token, instant: true },
+    );
+
+    pointer(root, 'pointerdown');
+    pointer(root, 'pointerup');
+    expect(bail).toHaveBeenCalledWith('policy:advance', {
+      source: 'pointer',
+      speakerId: 'narrator',
+    });
+    let settled = false;
+    void result.then(() => {
+      settled = true;
+    });
+    await Promise.resolve();
+    expect(settled).toBe(false);
+
+    // A non-false verdict lets the advance through.
+    bail.mockReturnValue('allowed');
+    pointer(root, 'pointerdown');
+    pointer(root, 'pointerup');
+    await expect(result).resolves.toBe('advance');
+  });
+
+  it('does not consult the advance policy while completing the typewriter', async () => {
+    const bail = vi.fn(() => false);
+    const { root, presenter, clock } = setup(undefined, bail);
+    const cancellation = createCancellation();
+    const result = presenter.say({ text: 'abcd' }, { token: cancellation.token });
+
+    clock.advance(250);
+    clock.flushFrames();
+    pointer(root, 'pointerdown');
+    pointer(root, 'pointerup');
+    // First tap only completes the typing — no policy involved.
+    expect(bail).not.toHaveBeenCalled();
+    expect(root.querySelector<HTMLElement>('.lp-text')?.textContent).toBe('abcd');
+
+    pointer(root, 'pointerdown');
+    pointer(root, 'pointerup');
+    expect(bail).toHaveBeenCalled();
+    let settled = false;
+    void result.then(() => {
+      settled = true;
+    });
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    presenter.cancel();
+  });
+
+  it('waits for input on a skip-vetoed line and still skips normal lines', async () => {
+    const { root, presenter, clock } = setup();
+    const cancellation = createCancellation();
+    presenter.setModes({ auto: false, skip: true });
+
+    const spared = presenter.say(
+      { text: 'spared' },
+      {
+        token: cancellation.token,
+        instant: true,
+        allowSkip: false,
+      },
+    );
+    clock.advance(100);
+    clock.flushFrames();
+    let sparedSettled = false;
+    void spared.then(() => {
+      sparedSettled = true;
+    });
+    await Promise.resolve();
+    expect(sparedSettled).toBe(false);
+    pointer(root, 'pointerdown');
+    pointer(root, 'pointerup');
+    await expect(spared).resolves.toBe('advance');
+
+    const normal = presenter.say(
+      { text: 'normal' },
+      {
+        token: cancellation.token,
+        instant: true,
+      },
+    );
+    clock.advance(41);
+    await expect(normal).resolves.toBe('skip');
   });
 });
