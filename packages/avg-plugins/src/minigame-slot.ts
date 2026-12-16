@@ -1,19 +1,14 @@
 /**
- * minigame-slot: interactive blocking points built on plugin commands.
+ * minigame-slot: interactive blocking points built on plugin interactions.
  *
  * `game.quiz` renders a question with clickable options on a dedicated
- * interactive layer, parks the command handler on a deferred until the
- * player picks one, then stores the answer into a story variable. This is
- * the workaround for the runtime's closed pending set (say/choice/wait) —
- * the plugin builds its own interaction instead of a native pending kind.
- *
- * Known consequences (intentional pressure-test findings):
- * - While the quiz is up, `capture()`/`restore()` reject with
- *   E_COMMAND_IN_FLIGHT: the command checkpoint protects against torn saves,
- *   at the cost of "no saving during a minigame". A native plugin-defined
- *   pending would remove this limitation.
- * - The quiz UI is not part of any snapshot; a browser refresh mid-quiz
- *   loses it (the save from before the command stays valid).
+ * interactive layer, parks the handler on a deferred until the player picks
+ * one, then stores the answer into a story variable. The command is declared
+ * `interact: true`, so the runtime parks it as a savable pending snapshot:
+ * saving and restoring stay available while the quiz is up, and a restored
+ * save re-renders the same quiz (the handler rebuilds its UI from the same
+ * spec). The handler honors the cancellation signal on both click and abort,
+ * which keeps `destroy()`/`restore()` from stalling.
  */
 
 import type { JsonValue, Plugin } from '@rose/plugin-sdk';
@@ -95,28 +90,35 @@ export function createMinigameSlotPlugin(options: MinigameSlotOptions = {}): Plu
       context.track(() => handle.remove());
 
       context.track(
-        context.commands.register('game.quiz', (raw, commandContext) => {
-          const spec = parseSpec(raw);
-          if (!spec) {
-            context.log.warn('game.quiz: need question, into, and non-empty options');
-            return;
-          }
-          return new Promise<void>((resolve) => {
-            let cleanup: (() => void) | null = null;
-            // Teardown/stop must release the handler even without a click:
-            // the run loop awaits this promise, and a handler that ignores
-            // the cancellation signal would stall destroy forever.
-            const offAbort = commandContext.signal.onAbort(() => {
-              cleanup?.();
-              resolve();
+        context.commands.register(
+          'game.quiz',
+          (raw, commandContext) => {
+            const spec = parseSpec(raw);
+            if (!spec) {
+              context.log.warn('game.quiz: need question, into, and non-empty options');
+              return;
+            }
+            return new Promise<void>((resolve) => {
+              let cleanup: (() => void) | null = null;
+              // Teardown/stop must release the handler even without a click:
+              // the run loop awaits this promise, and a handler that ignores
+              // the cancellation signal would stall destroy forever.
+              const offAbort = commandContext.signal.onAbort(() => {
+                cleanup?.();
+                resolve();
+              });
+              cleanup = render(handle.element, spec, (id) => {
+                offAbort();
+                commandContext.setVar(spec.into, id);
+                resolve();
+              });
             });
-            cleanup = render(handle.element, spec, (id) => {
-              offAbort();
-              commandContext.setVar(spec.into, id);
-              resolve();
-            });
-          });
-        }),
+          },
+          {
+            summary: 'Renders a quiz and stores the picked option id into a variable.',
+            interact: true,
+          },
+        ),
       );
     },
   };

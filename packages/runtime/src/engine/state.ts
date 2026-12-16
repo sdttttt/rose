@@ -31,8 +31,17 @@ export interface PendingWait {
   remainingMs: number;
 }
 
+/** A parked plugin interaction; settling re-runs its registered handler. */
+export interface PendingPluginInteraction {
+  kind: 'plugin';
+  /** The command name the interaction handler is registered under. */
+  name: string;
+  /** The instruction args (already JSON); delivered to the handler as-is. */
+  data: JsonValue;
+}
+
 /** Work that blocks the run until the presenter or clock settles it. */
-export type Pending = PendingSay | PendingChoice | PendingWait;
+export type Pending = PendingSay | PendingChoice | PendingWait | PendingPluginInteraction;
 
 export interface ExecutionState {
   sceneId: string;

@@ -1,9 +1,9 @@
 /**
  * minigame-slot plugin tests: the interactive-blocking-point stress test.
  *
- * Verifies the quiz blocks the run until a pick lands in vars, and that the
- * in-flight checkpoint rejects capture/restore while the quiz is up — the
- * documented cost of building interactions on plugin commands.
+ * Verifies the quiz parks the run as a savable pending until a pick lands in
+ * vars, that saving and restoring work while the quiz is up, and that a
+ * restore re-renders the same quiz.
  *
  * @vitest-environment happy-dom
  */
@@ -14,8 +14,8 @@ import { LayerStack } from '@rose/presentation-core';
 import { LayerServiceToken } from '@rose/presentation-dom';
 import { compileStory } from '@rose/runtime';
 import type { Plugin } from '@rose/plugin-sdk';
-import { createMinigameSlotPlugin } from '../src/minigame-slot';
-import { ParkPresenter, waitFor } from './helpers';
+import { createMinigameSlotPlugin, type QuizSpec } from '../src/minigame-slot';
+import { waitFor } from './helpers';
 
 function makeStory(
   commands: Array<Record<string, unknown>>,
@@ -44,6 +44,26 @@ function layerProvider(layers: LayerStack, id: string): Plugin {
   };
 }
 
+/** Render spy: records every spec and builds one button per option. */
+function recordingRender(renderedSpecs: QuizSpec[]) {
+  return (host: HTMLElement, spec: QuizSpec, onPick: (id: string) => void) => {
+    renderedSpecs.push(spec);
+    host.textContent = '';
+    const card = document.createElement('div');
+    card.setAttribute('data-lp-ui', 'true');
+    for (const option of spec.options) {
+      const button = document.createElement('button');
+      button.textContent = option.text;
+      button.addEventListener('click', () => onPick(option.id));
+      card.appendChild(button);
+    }
+    host.appendChild(card);
+    return () => {
+      card.remove();
+    };
+  };
+}
+
 describe('minigame-slot', () => {
   it('blocks the run until a pick is made, then stores the answer', async () => {
     const layers = new LayerStack(document.createElement('div'), document.createElement('div'));
@@ -69,7 +89,8 @@ describe('minigame-slot', () => {
     await harness.runtime.ready;
     const running = harness.runtime.start();
     await waitFor(() => layers.get('avg-minigame').querySelector('button') !== null);
-    expect(harness.runtime.status).toBe('running');
+    // The quiz parks as a pending: the run waits on it like a say or choice.
+    expect(harness.runtime.status).toBe('waiting');
 
     // Click the fox.
     const buttons = [...layers.get('avg-minigame').querySelectorAll('button')];
@@ -81,7 +102,7 @@ describe('minigame-slot', () => {
     expect(harness.runtime.capture().execution.vars['answer']).toBe('fox');
   });
 
-  it('rejects capture and restore while the quiz is up (command checkpoint)', async () => {
+  it('saves mid-quiz and re-renders the same quiz after restore', async () => {
     const layers = new LayerStack(document.createElement('div'), document.createElement('div'));
     const story = makeStory(
       [
@@ -92,42 +113,42 @@ describe('minigame-slot', () => {
           args: {
             question: 'Pick',
             into: 'answer',
-            options: [{ id: 'a', text: 'A' }],
+            options: [
+              { id: 'a', text: 'A' },
+              { id: 'b', text: 'B' },
+            ],
           },
         },
         { op: 'end' },
       ],
       'quiz-checkpoint',
     );
-    // ParkPresenter holds the run on the first say so the test can capture
-    // legally *before* the quiz command starts.
-    const presenter = new ParkPresenter();
+    const renderedSpecs: QuizSpec[] = [];
     const harness = createTestHarness({
       story,
-      presenter: presenter as never,
-      plugins: [layerProvider(layers, 'lp'), createMinigameSlotPlugin()],
+      plugins: [
+        layerProvider(layers, 'lp'),
+        createMinigameSlotPlugin({ render: recordingRender(renderedSpecs) }),
+      ],
     });
     await harness.runtime.ready;
     const running = harness.runtime.start();
-
-    // Parked on the say: the quiz is not up yet, so capture is legal.
-    await waitFor(() => presenter.pending !== null);
-    expect(() => harness.runtime.capture()).not.toThrow();
-
-    // Advance into the quiz.
-    presenter.resolvePending();
     await waitFor(() => layers.get('avg-minigame').querySelector('button') !== null);
-    await new Promise((resolve) => setTimeout(resolve, 10));
 
-    // Mid-quiz: capture must refuse (torn-save protection).
-    expect(() => harness.runtime.capture()).toThrowError(
-      expect.objectContaining({ code: 'E_COMMAND_IN_FLIGHT' }),
-    );
+    // Mid-quiz save: interactions are savable pendings, not atomic checkpoints.
+    const record = harness.runtime.capture();
+    expect(record.execution.pending).toMatchObject({ kind: 'plugin', name: 'game.quiz' });
 
-    // Answer to let the run finish, proving the checkpoint released.
+    // Restoring aborts the current quiz (cleanup runs) and replays it from
+    // the snapshot with the same spec.
+    await harness.runtime.restore(record);
+    await waitFor(() => layers.get('avg-minigame').querySelector('button') !== null);
+    expect(renderedSpecs.length).toBe(2);
+    expect(renderedSpecs[1]?.question).toBe('Pick');
+
     layers.get('avg-minigame').querySelector('button')?.click();
     await running;
-    expect(() => harness.runtime.capture()).not.toThrow();
+    expect(harness.runtime.capture().execution.vars['answer']).toBe('a');
   });
 
   it('cleans up the quiz layer on teardown mid-quiz', async () => {
@@ -151,7 +172,7 @@ describe('minigame-slot', () => {
     const running = harness.runtime.start();
     await waitFor(() => layers.get('avg-minigame').querySelector('button') !== null);
 
-    // Destroy mid-quiz: the in-flight command is cancelled, layer removed.
+    // Destroy mid-quiz: the parked interaction is cancelled, layer removed.
     await harness.runtime.destroy();
     expect(() => layers.get('avg-minigame')).toThrow();
     await running.catch(() => {});

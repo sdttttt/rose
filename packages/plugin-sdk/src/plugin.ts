@@ -56,7 +56,7 @@ export interface RuntimeStoryInfo {
 
 /** Short human-readable description of the current pending work. */
 export interface DebugPendingSummary {
-  kind: 'say' | 'choice' | 'wait';
+  kind: 'say' | 'choice' | 'wait' | 'plugin';
   summary: string;
 }
 

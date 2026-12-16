@@ -81,7 +81,17 @@ export type PendingSnapshot =
       allowSkip?: boolean;
     }
   | { kind: 'choice'; prompt?: string; options: PendingChoiceView[] }
-  | { kind: 'wait'; remainingMs: number };
+  | { kind: 'wait'; remainingMs: number }
+  | {
+      /**
+       * A parked plugin interaction (a command registered with
+       * `interact: true`). Settling re-runs the registered handler with
+       * `data`; saves are allowed while it waits.
+       */
+      kind: 'plugin';
+      name: string;
+      data: JsonValue;
+    };
 
 /** Fully serializable interpreter state. */
 export interface ExecutionSnapshot {

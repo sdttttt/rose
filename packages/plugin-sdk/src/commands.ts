@@ -37,6 +37,16 @@ export interface CommandMetadata {
   validateArgs?(args: JsonValue, report: CommandArgReport): void;
   /** Optional human-readable summary used by tooling. */
   summary?: string;
+  /**
+   * Marks the command as a savable blocking interaction instead of an atomic
+   * checkpoint: the interpreter parks it as a pending snapshot and saves are
+   * allowed while it waits. Restoring such a save re-runs the handler with
+   * the same args, so the handler must build its UI idempotently and honor
+   * the cancellation signal (same discipline as atomic commands). Interaction
+   * handlers must not long-wait on external IO before committing state —
+   * write `setVar` results on the way out, exactly like atomic commands.
+   */
+  interact?: boolean;
 }
 
 export interface CommandArgReport {

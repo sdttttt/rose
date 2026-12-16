@@ -93,6 +93,9 @@ function debugPendingSummary(pending: Pending | null): DebugPendingSummary | nul
       summary: pending.prompt ? `${pending.prompt} [${options}]` : `[${options}]`,
     };
   }
+  if (pending.kind === 'plugin') {
+    return { kind: 'plugin', summary: pending.name };
+  }
   return { kind: 'wait', summary: `${pending.remainingMs}ms remaining` };
 }
 
@@ -601,6 +604,31 @@ export class Runtime implements RuntimeFacade {
       return;
     }
 
+    if (pending.kind === 'plugin') {
+      // A parked interaction re-runs its handler (also on the restore path,
+      // where plugin data has already been restored). Saves stay available
+      // while it waits — this branch never sets `commandInFlight`.
+      this.currentStatus = 'waiting';
+      const handler = this.pluginHost.commands.get(pending.name);
+      if (!handler) {
+        // The interaction's plugin is not loaded; skip rather than stall.
+        this.logger.warn(`Interaction handler missing: ${pending.name}; continuing`);
+        state.pending = null;
+        this.currentStatus = 'running';
+        return;
+      }
+      this.pluginHost.hooks.emit('command:before', { name: pending.name, args: pending.data });
+      await handler(pending.data, this.commandContext(token));
+      if (token.aborted) {
+        state.pending = null;
+        return;
+      }
+      this.pluginHost.hooks.emit('command:after', { name: pending.name, args: pending.data });
+      state.pending = null;
+      this.currentStatus = 'running';
+      return;
+    }
+
     if (pending.kind === 'choice') {
       if (this.modes.auto || this.modes.skip) {
         this.setModes({ auto: false, skip: false });
@@ -816,6 +844,17 @@ export class Runtime implements RuntimeFacade {
           this.logger.warn(`Unknown command at runtime: ${instruction.name}`);
           return true;
         }
+        // Commands declared `interact` park as a pending snapshot instead:
+        // settling re-runs the handler, and saves stay available while the
+        // interaction waits (no `commandInFlight` gate).
+        if (this.pluginHost.commands.getMetadata(instruction.name)?.interact === true) {
+          state.pending = {
+            kind: 'plugin',
+            name: instruction.name,
+            data: cloneJson(instruction.args as JsonValue),
+          };
+          return true;
+        }
         this.pluginHost.hooks.emit('command:before', {
           name: instruction.name,
           args: instruction.args,
@@ -1004,6 +1043,9 @@ export class Runtime implements RuntimeFacade {
         })),
       };
     }
+    if (pending.kind === 'plugin') {
+      return { kind: 'plugin', name: pending.name, data: cloneJson(pending.data) };
+    }
     return { kind: 'wait', remainingMs: pending.remainingMs };
   }
 
@@ -1031,7 +1073,14 @@ export class Runtime implements RuntimeFacade {
         })),
       };
     }
-    return { kind: 'wait', remainingMs: Math.max(0, pending.remainingMs) };
+    if (pending.kind === 'plugin') {
+      return { kind: 'plugin', name: pending.name, data: cloneJson(pending.data) };
+    }
+    // Unknown pending kinds (for example a newer save format) are dropped
+    // with a warning instead of being misread; the run continues from the
+    // restored pc.
+    this.logger.warn(`Unknown pending kind in save: ${JSON.stringify(pending.kind ?? pending)}`);
+    return null;
   }
 
   private validateExecution(execution: ExecutionSnapshot): void {

@@ -106,6 +106,7 @@ CompiledStory（扁平指令、label -> pc、已解析目标、指纹）
 - 事件目录 `RuntimeEventPayloads`（plugin-sdk）是事件名与 payload 的公开契约，由 `packages/runtime/test/event-catalog.test.ts` 固定；新增 emit 必须先入目录并同步 `docs/plugin-contract.md`。
 - 策略点：三个目录内 `policy:*` 事件（advance/skip-line/choice-filter）以 `bail` 分发，插件订阅并返回裁决（`RuntimePolicyResults`）；无订阅者 = 默认行为，skip 否决随 `pending.allowSkip` 持久化进存档。新增策略点必须入目录并同步契约文档。
 - 插件命令是原子检查点：handler 在飞期间 `capture()`/`restore()` 抛 `E_COMMAND_IN_FLIGHT`。命令可携带 `CommandMetadata`（`validateArgs`/`summary`），编译器经 `commandMetadata` 选项做编译期 args 校验（`E_COMMAND_ARGS`）。
+- 声明 `interact: true` 的命令是**可存档交互**：park 为 pending 快照（`kind:'plugin'`，按命令名查 handler），挂起期间可存档，读档后以同一 args 重放 handler；`command:before/after` 在 settle 时发射，取消纪律（onAbort 清理 + resolve）与原子命令相同。
 - 文本变换管线：`PluginContext.textTransforms` 在台词进入 Presenter/历史/存档前按注册顺序改写 `DialogueLine`；变换必须同步且廉价。
 - 插件服务在 `runtime.ready` 之后才可用（setup 异步）；消费方必须等待 ready 或用 `tryGet` 降级。
 - 命令 handler 的取消纪律：handler 必须监听 `commandContext.signal` 并在 abort 时自我释放，否则 `destroy()`/`stop()` 会因 run loop 等待 handler 而永久挂起（红字条款，见 docs/plugin-contract.md）。

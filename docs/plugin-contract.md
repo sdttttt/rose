@@ -98,14 +98,24 @@ runtime 在三个交互决策点用 `bail` 征询插件意见。**没有订阅�
 
 **编译期参数校验**：`register` 的第三个参数 `CommandMetadata` 可携带 `validateArgs(args, report)` 与 `summary`。编译器（`compileStory` / `checkStory` / `rose check`）接受 `commandMetadata: Record<string, CommandMetadata>` 选项（通常从 `commands.getMetadata(name)` 取自已注册插件）；`validateArgs` 报告的每条问题都会成为 `E_COMMAND_ARGS` 诊断，`path` 精确到 `args` 内部字段。
 
-**命令是原子检查点**：
+### 两种执行模式
 
-- 解释器在调用 handler 前已把 `pc` 越过该指令，handler 完成后才继续；
-- handler 在飞期间，`runtime.capture()` 与 `runtime.restore()` 会抛 `E_COMMAND_IN_FLIGHT`——自动存档同样被挡住（save 插件捕获错误并降级为日志），所以**不要**在 handler 里长时间等待外部 IO 后才设置状态；应先提交状态再等待；
-- **handler 必须响应取消信号**：run loop 会 await handler 的 Promise，而 `stopInternal()` 又会等 run loop 结束。一个只 await 自有 deferred、不监听 `commandContext.signal` 的 handler（例如等待玩家输入的交互命令）会让 `runtime.destroy()`/`stop()` **永久挂起**。交互类命令必须在 `signal.onAbort(...)` 里清理 UI 并 resolve；实测案例见 `@rose/avg-plugins` 的 `game.quiz`；
+|              | 原子检查点（默认）                                                | 可存档交互（`interact: true`）                                                           |
+| ------------ | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| 执行方式     | run loop 内 await handler                                         | park 为 pending 快照（`{kind:'plugin', name, data}`），settle 时调 handler               |
+| 存档         | handler 在飞期间 `capture()`/`restore()` 抛 `E_COMMAND_IN_FLIGHT` | **挂起期间可正常存档**；存档内含交互名与 args                                            |
+| 读档         | 不适用（原子命令不会跨越存档点）                                  | handler 以**同一 args 重放**；pluginData 先恢复、handler 后重跑（UI 需按 args 幂等重建） |
+| 事件         | `command:before` / `command:after` 包住 handler                   | 同样发射，但在 settle 时包住 handler；abort 路径不发 `command:after`                     |
+| handler 缺失 | 剧本继续（警告）                                                  | settle 时警告并跳过，运行继续                                                            |
+
+交互模式的典型用途是小游戏、点击热点、QTE——一切"玩家操作后再继续"的阻塞点。共同规则：
+
+- 解释器在调用 handler 前已把 `pc` 越过该指令；
+- **handler 必须响应取消信号（红字条款）**：run loop 会 await handler 的 Promise，`stopInternal()` 又会等 run loop 结束。只 await 自有 deferred、不监听 `commandContext.signal` 的 handler 会让 `destroy()`/`stop()`/restore **永久挂起**。handler 必须在 `signal.onAbort(...)` 里清理 UI 并 resolve；实测案例见 `@rose/avg-plugins` 的 `game.quiz`；
 - handler 抛错会使整次运行失败（`runtime:error` + `start()` rejection）；
 - 未注册的命令名只产生警告，剧本继续执行；
-- `CommandContext` 提供 `signal`、`vars`（只读视图）、`setVar`、`services`、`stage`、`wait(ms)`。
+- `CommandContext` 提供 `signal`、`vars`（只读视图）、`setVar`、`services`、`stage`、`wait(ms)`；结果经 `setVar` 提交，先提交状态再等待；
+- 存档兼容：`pending.kind: 'plugin'` 是增量；旧 runtime 读到未知 pending kind 会警告并跳过（从 pc 继续）。
 
 ## 文本变换管线
 
