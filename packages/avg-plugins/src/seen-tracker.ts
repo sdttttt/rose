@@ -11,8 +11,9 @@
  * storage usage instead of piggybacking on save data.
  *
  * Service: `SeenService` (token `SeenServiceToken`) exposes membership
- * queries and counters. The runtime's skip mode does not consult seen state
- * yet — that is a core-side TODO; this plugin only owns the data layer.
+ * queries and counters. With `skipUnread` enabled the plugin also subscribes
+ * the runtime's `policy:skip-line` verdict: unseen lines are presented
+ * normally in skip mode, seen lines fast-forward as usual.
  *
  * Architecture note (pressure-test): `say:show` carries `sceneId` but not
  * `pc`, so the read key must be content-based (speaker + text) rather than
@@ -22,6 +23,14 @@
 
 import type { JsonValue, Plugin } from '@rose/plugin-sdk';
 import { createServiceToken } from '@rose/plugin-sdk';
+
+export interface SeenTrackerOptions {
+  /**
+   * Subscribes the runtime's `policy:skip-line` verdict so skip mode only
+   * fast-forwards lines that have been seen before.
+   */
+  skipUnread?: boolean;
+}
 
 export interface SeenService {
   /** True when this exact speaker+text pair has been shown before. */
@@ -59,7 +68,7 @@ function parseState(data: JsonValue): SeenState {
   return { lines, choices };
 }
 
-export function createSeenTrackerPlugin(): Plugin {
+export function createSeenTrackerPlugin(options: SeenTrackerOptions = {}): Plugin {
   const state: SeenState = emptyState();
 
   return {
@@ -80,6 +89,15 @@ export function createSeenTrackerPlugin(): Plugin {
           if (!state.choices.includes(payload.id)) state.choices.push(payload.id);
         }),
       );
+
+      // Skip-read: spare unseen lines from fast-forwarding.
+      if (options.skipUnread) {
+        context.track(
+          context.hooks.on('policy:skip-line', (payload) =>
+            state.lines.includes(lineKey(payload.speaker, payload.text)) ? undefined : false,
+          ),
+        );
+      }
 
       const service: SeenService = {
         isLineSeen(speaker, text) {

@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { createTestHarness } from '@rose/runtime/testing';
+import { createTestHarness, FakePresenter } from '@rose/runtime/testing';
 import { compileStory } from '@rose/runtime';
 import { SeenServiceToken, createSeenTrackerPlugin } from '../src/seen-tracker';
 
@@ -82,5 +82,30 @@ describe('seen-tracker', () => {
     await harness.runtime.start();
     // speaker+text keys: plain 'echo' twice collapse, narrator variant is distinct.
     expect(harness.runtime.services.get(SeenServiceToken).stats().lines).toBe(2);
+  });
+});
+
+describe('seen-tracker skipUnread', () => {
+  it('spares unseen lines from skip mode and fast-forwards seen ones', async () => {
+    const presenter = new FakePresenter();
+    const harness = createTestHarness({
+      story: makeStory(
+        [{ op: 'say', text: 'hello', speaker: 'narrator' }, { op: 'end' }],
+        'seen-skip',
+      ),
+      plugins: [createSeenTrackerPlugin({ skipUnread: true })],
+      presenter,
+    });
+    harness.runtime.setModes({ skip: true });
+    // `start()` resets modes, so flip skip from a plugin hook instead.
+    harness.runtime.on('story:start', () => harness.runtime.setModes({ skip: true }));
+
+    // First run: the line is unseen, so the policy spares it.
+    await harness.runtime.start();
+    expect(presenter.sayAllowSkips).toEqual([false]);
+
+    // Second run over the same plugin state: the line has been seen.
+    await harness.runtime.start();
+    expect(presenter.sayAllowSkips).toEqual([false, undefined]);
   });
 });
