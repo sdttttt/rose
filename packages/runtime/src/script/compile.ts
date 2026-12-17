@@ -6,7 +6,7 @@
  * a fingerprint for save compatibility checks.
  */
 
-import { cloneJson, type CommandArgReport, type JsonValue } from '@rose/plugin-sdk';
+import { cloneJson, validateSchema, type CommandArgReport, type JsonValue } from '@rose/plugin-sdk';
 import type {
   AssetManifest,
   CharacterDef,
@@ -641,6 +641,19 @@ function compileInternal(source: StorySource, options: CompileOptions): CompileI
                 (typeof rawArgs === 'object' || rawArgs === null ? rawArgs : null) as JsonValue,
                 validate,
               );
+            }
+            if (metadata?.schema) {
+              const rawArgs: unknown = command.args ?? null;
+              for (const issue of validateSchema(
+                metadata.schema,
+                typeof rawArgs === 'object' || rawArgs === null ? rawArgs : null,
+              )) {
+                report('E_COMMAND_ARGS', `${command.name}: ${issue.message}`, 'error', sceneId, [
+                  ...path,
+                  'args',
+                  ...issue.path,
+                ]);
+              }
             }
           }
           emit({ op: 'command', name: command.name, args: command.args ?? null });

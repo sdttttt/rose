@@ -179,7 +179,7 @@ describe('history plugin', () => {
     ).toEqual(['one', 'two']);
   });
 
-  it('ignores malformed history data when restoring', async () => {
+  it('skips restore entirely when save data fails the schema gate', async () => {
     const source = createTestHarness({ story: shortStory });
     await source.runtime.start();
     const record = source.runtime.capture();
@@ -189,7 +189,9 @@ describe('history plugin', () => {
         ...record.pluginData,
         history: [
           { text: 'valid', speaker: 'Speaker', at: 1 },
-          { text: 'no-at' },
+          // Entries without a text string poison the whole payload: the
+          // schema gate is fail-open per plugin, so restore is skipped
+          // instead of feeding a half-broken shape into the plugin.
           { bad: true },
           { text: 42 },
         ],
@@ -197,8 +199,28 @@ describe('history plugin', () => {
     };
     const target = createTestHarness({ story: shortStory });
     await target.runtime.restore(corrupt);
+    expect(target.runtime.services.get(HistoryServiceToken).list()).toEqual([]);
+  });
+
+  it('filters lenient entries within schema-valid history data', async () => {
+    const source = createTestHarness({ story: shortStory });
+    await source.runtime.start();
+    const record = source.runtime.capture();
+    const lenient = {
+      ...record,
+      pluginData: {
+        ...record.pluginData,
+        history: [
+          { text: 'valid', speaker: 'Speaker', at: 1 },
+          { text: 'no-at' },
+          { text: 'extra', unknown: 'future-field' },
+        ],
+      },
+    };
+    const target = createTestHarness({ story: shortStory });
+    await target.runtime.restore(lenient);
     const entries = target.runtime.services.get(HistoryServiceToken).list();
-    expect(entries.map((entry) => entry.text)).toEqual(['valid', 'no-at']);
+    expect(entries.map((entry) => entry.text)).toEqual(['valid', 'no-at', 'extra']);
     expect(entries[0]).toMatchObject({ speaker: 'Speaker', at: 1 });
     expect(typeof entries[1]?.at).toBe('number');
   });

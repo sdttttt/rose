@@ -37,6 +37,7 @@ import type {
   StorageAdapter,
   TextTransformRegistry,
 } from '@rose/plugin-sdk';
+import { validateSchema } from '@rose/plugin-sdk';
 import { CancellationSource, MergedCancellationSource } from '../engine/cancellation';
 import { CommandRegistryImpl } from './commands';
 import { HookRegistryImpl } from './hooks';
@@ -625,6 +626,19 @@ export class PluginHost {
       const pluginData = data[state.plugin.id];
       if (pluginData === undefined || !state.plugin.restoreSaveData) continue;
       try {
+        // Fail-open schema gate: an incompatible save is logged and skipped
+        // instead of feeding a stale shape into the plugin.
+        const schema = state.plugin.saveDataSchema;
+        if (schema) {
+          const issues = validateSchema(schema, pluginData);
+          if (issues.length > 0) {
+            this.options.logger.error(
+              `Plugin save data failed schema validation: ${state.plugin.id}; restore skipped`,
+              issues.map((issue) => `${issue.message} (${issue.path.join('.') || 'root'})`),
+            );
+            continue;
+          }
+        }
         state.plugin.restoreSaveData(pluginData);
       } catch (error) {
         this.options.logger.error(`Plugin restoreSaveData failed: ${state.plugin.id}`, error);

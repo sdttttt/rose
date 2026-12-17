@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createServiceToken,
+  schema,
   type CancellationToken,
   type JsonValue,
   type Logger,
@@ -1242,6 +1243,33 @@ describe('PluginHost fresh-run scope', () => {
     host.beginRunScope();
     host.fireFreshRun();
     expect(fired).toBe(1);
+  });
+});
+
+describe('PluginHost save data schema', () => {
+  it('skips restore when save data fails the schema, keeping valid restores', async () => {
+    const restored: JsonValue[] = [];
+    const { logger, errors } = recordingLogger();
+    const { host } = createHost(
+      [
+        {
+          id: 'schema-gate',
+          setup() {},
+          saveDataSchema: schema.object({ v: schema.number() }, { allowUnknownFields: true }),
+          restoreSaveData: (data) => restored.push(data),
+        },
+      ],
+      { logger },
+    );
+    await host.setup();
+    host.restoreSaveData({ 'schema-gate': { v: 1, extra: 'future' } });
+    expect(restored).toEqual([{ v: 1, extra: 'future' }]);
+
+    host.restoreSaveData({ 'schema-gate': { v: 'one' } });
+    expect(restored).toEqual([{ v: 1, extra: 'future' }]);
+    expect(errors.some((entry) => String(entry[0]).includes('failed schema validation'))).toBe(
+      true,
+    );
   });
 });
 

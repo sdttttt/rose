@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { CommandMetadata, Plugin } from '@rose/plugin-sdk';
+import { schema } from '@rose/plugin-sdk';
 import { checkStory, compileStory, StoryCompileError } from '../src/script';
 import { createTestHarness } from '../src/testing';
 import { makeStory } from './helpers';
@@ -108,5 +109,59 @@ describe('compile-time command args validation', () => {
     const harness = createTestHarness({ story, plugins: [plugin] });
     await harness.runtime.start();
     expect(harness.runtime.status).toBe('finished');
+  });
+});
+
+/** Schema-based metadata: the declarative alternative to validateArgs. */
+const schemaMetadata: Record<string, CommandMetadata> = {
+  'demo.pay': {
+    summary: 'Pays an amount, optionally with a reason.',
+    schema: schema.object({
+      amount: schema.number({ min: 0 }),
+      reason: schema.optional(schema.string({ minLength: 1 })),
+    }),
+  },
+};
+
+describe('schema-based command args validation', () => {
+  it('passes valid args without diagnostics', () => {
+    const diagnostics = checkStory(
+      makeStory('schema-ok', [
+        { op: 'command', name: 'demo.pay', args: { amount: 3, reason: 'tip' } },
+        { op: 'end' },
+      ]),
+      { customCommands: ['demo.pay'], commandMetadata: schemaMetadata },
+    );
+    expect(diagnostics).toEqual([]);
+  });
+
+  it('reports rule violations and unknown fields with located paths', () => {
+    const diagnostics = checkStory(
+      makeStory('schema-bad', [
+        { op: 'command', name: 'demo.pay', args: { amount: -1, resn: 'typo' } },
+        { op: 'end' },
+      ]),
+      { customCommands: ['demo.pay'], commandMetadata: schemaMetadata },
+    );
+    expect(diagnostics).toHaveLength(2);
+    expect(diagnostics[0]).toMatchObject({
+      code: 'E_COMMAND_ARGS',
+      severity: 'error',
+      path: ['scenes', 'main', 'commands', 0, 'args', 'amount'],
+    });
+    expect(diagnostics[1]).toMatchObject({
+      code: 'E_COMMAND_ARGS',
+      path: ['scenes', 'main', 'commands', 0, 'args', 'resn'],
+    });
+    expect(diagnostics[1]?.message).toContain('is not a known field');
+  });
+
+  it('reports non-object args at the args root', () => {
+    const diagnostics = checkStory(
+      makeStory('schema-root', [{ op: 'command', name: 'demo.pay', args: 5 }, { op: 'end' }]),
+      { customCommands: ['demo.pay'], commandMetadata: schemaMetadata },
+    );
+    expect(diagnostics).toHaveLength(1);
+    expect(diagnostics[0]?.path).toEqual(['scenes', 'main', 'commands', 0, 'args']);
   });
 });
