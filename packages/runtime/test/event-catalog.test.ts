@@ -141,6 +141,8 @@ describe('runtime event catalog', () => {
         'load:after',
         'load:before',
         'mode:change',
+        'plugin:installed',
+        'plugin:uninstalled',
         'policy:advance',
         'policy:choice-filter',
         'policy:skip-line',

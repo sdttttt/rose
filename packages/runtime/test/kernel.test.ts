@@ -922,6 +922,207 @@ describe('PluginHost teardown leak check', () => {
   });
 });
 
+describe('PluginHost dynamic install', () => {
+  it('installs a plugin and makes its services available immediately', async () => {
+    const token = createServiceToken<string>('dyn-service');
+    const { host } = createHost([]);
+    await host.setup();
+    const result = await host.install({
+      id: 'late',
+      setup(context) {
+        context.services.provide(token, 'late-value');
+      },
+    });
+    expect(result).toEqual({ ok: true, id: 'late' });
+    expect(host.services.tryGet(token)).toBe('late-value');
+  });
+
+  it('rejects duplicate ids across initial and installed plugins', async () => {
+    const { host } = createHost([{ id: 'taken', setup() {} }]);
+    await host.setup();
+    await expect(host.install({ id: 'taken', setup() {} })).rejects.toThrow(
+      'Duplicate plugin id: taken',
+    );
+  });
+
+  it('rejects unsupported apiVersion declarations', async () => {
+    const { host } = createHost([]);
+    await host.setup();
+    await expect(
+      // Cast: the type intentionally only allows 1; simulate a v2 plugin.
+      host.install({ id: 'future', apiVersion: 2 as never, setup() {} }),
+    ).rejects.toThrow('Unsupported plugin apiVersion');
+  });
+
+  it('throws before the host is ready', async () => {
+    const { host } = createHost([]);
+    await expect(host.install({ id: 'early', setup() {} })).rejects.toThrow('not ready');
+  });
+
+  it('reports missing dependencies as a soft skip and allows explicit retry', async () => {
+    const token = createServiceToken<string>('dyn-missing');
+    const { logger, warnings } = recordingLogger();
+    const { host } = createHost([], { logger });
+    await host.setup();
+    const result = await host.install({
+      id: 'late-dep',
+      requires: [token],
+      setup() {},
+    });
+    expect(result).toEqual({
+      ok: false,
+      reason: 'missing-deps',
+      id: 'late-dep',
+      missing: ['dyn-missing'],
+    });
+    expect(
+      warnings.some((entry) => String(entry[0]).includes('missing required service "dyn-missing"')),
+    ).toBe(true);
+    // Skipped plugins leave nothing behind.
+    expect(host.collectSaveData()).toEqual({});
+
+    // Installing again after the provider shows up is the explicit path.
+    await host.install({
+      id: 'late-provider',
+      setup(context) {
+        context.services.provide(token, 'v');
+      },
+    });
+    const retried = await host.install({ id: 'late-dep', requires: [token], setup() {} });
+    expect(retried).toEqual({ ok: true, id: 'late-dep' });
+  });
+
+  it('rolls back every side effect when setup fails', async () => {
+    const token = createServiceToken<string>('dyn-rollback');
+    let hookFired = false;
+    const { host } = createHost([]);
+    await host.setup();
+    await expect(
+      host.install({
+        id: 'broken',
+        setup(context) {
+          context.hooks.on('dyn-event', () => {
+            hookFired = true;
+          });
+          context.services.provide(token, 'v');
+          throw new Error('setup exploded');
+        },
+      }),
+    ).rejects.toThrow('setup exploded');
+    expect(host.services.tryGet(token)).toBeUndefined();
+    host.hooks.emit('dyn-event');
+    expect(hookFired).toBe(false);
+    expect(host.collectSaveData()).toEqual({});
+    // The id is free again.
+    await expect(host.install({ id: 'broken', setup() {} })).resolves.toEqual({
+      ok: true,
+      id: 'broken',
+    });
+  });
+
+  it('emits plugin:installed after setup succeeds', async () => {
+    const seen: string[] = [];
+    const { host } = createHost([]);
+    host.hooks.on('plugin:installed', (payload) => seen.push((payload as { id: string }).id));
+    await host.setup();
+    await host.install({ id: 'announced', setup() {} });
+    expect(seen).toEqual(['announced']);
+  });
+});
+
+describe('PluginHost dynamic uninstall', () => {
+  it('removes registrations and runs teardown then disposers', async () => {
+    const token = createServiceToken<string>('uninstall-me');
+    const order: string[] = [];
+    const { host } = createHost([]);
+    await host.setup();
+    await host.install({
+      id: 'gone',
+      setup(context) {
+        context.services.provide(token, 'v');
+        context.hooks.on('some-event', () => {});
+        context.commands.register('gone.cmd', () => {});
+        context.track(() => order.push('disposer'));
+      },
+      teardown() {
+        order.push('teardown');
+      },
+    });
+    const result = await host.uninstall('gone');
+    expect(result).toEqual({ ok: true, id: 'gone', cascaded: [] });
+    expect(order).toEqual(['teardown', 'disposer']);
+    expect(host.services.tryGet(token)).toBeUndefined();
+    expect(host.commands.get('gone.cmd')).toBeUndefined();
+    expect(host.collectSaveData()).toEqual({});
+  });
+
+  it('reports unknown plugins instead of throwing', async () => {
+    const { host } = createHost([]);
+    await host.setup();
+    expect(await host.uninstall('nobody')).toEqual({
+      ok: false,
+      reason: 'unknown-plugin',
+      id: 'nobody',
+    });
+  });
+
+  it('refuses while dependents exist and cascades when asked', async () => {
+    const token = createServiceToken<string>('shared-dep');
+    const { host } = createHost([]);
+    await host.setup();
+    await host.install({
+      id: 'dyn-provider',
+      setup(context) {
+        context.services.provide(token, 'v');
+      },
+    });
+    await host.install({
+      id: 'dyn-consumer',
+      setup(context) {
+        context.services.get(token);
+      },
+    });
+    const refused = await host.uninstall('dyn-provider');
+    expect(refused).toEqual({
+      ok: false,
+      reason: 'dependents-active',
+      id: 'dyn-provider',
+      dependents: ['dyn-consumer'],
+    });
+    // Both plugins are still intact after the refusal.
+    expect(host.services.tryGet(token)).toBe('v');
+
+    const cascaded = await host.uninstall('dyn-provider', { cascade: true });
+    expect(cascaded).toEqual({ ok: true, id: 'dyn-provider', cascaded: ['dyn-consumer'] });
+    expect(host.services.tryGet(token)).toBeUndefined();
+    expect(host.collectSaveData()).toEqual({});
+  });
+
+  it('emits plugin:uninstalled with the cascade list', async () => {
+    const token = createServiceToken<string>('cascade-events');
+    const events: Array<{ id: string; cascaded: string[] }> = [];
+    const { host } = createHost([]);
+    host.hooks.on('plugin:uninstalled', (payload) =>
+      events.push(payload as { id: string; cascaded: string[] }),
+    );
+    await host.setup();
+    await host.install({
+      id: 'root',
+      setup(context) {
+        context.services.provide(token, 'v');
+      },
+    });
+    await host.install({
+      id: 'leaf',
+      setup(context) {
+        context.services.get(token);
+      },
+    });
+    await host.uninstall('root', { cascade: true });
+    expect(events).toEqual([{ id: 'root', cascaded: ['leaf'] }]);
+  });
+});
+
 describe('PluginHost fresh-run scope', () => {
   it('fires resets in setup order and disposes their cleanups in reverse', async () => {
     const order: string[] = [];

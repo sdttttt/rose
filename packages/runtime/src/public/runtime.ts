@@ -23,6 +23,8 @@ import {
   type PendingChoiceView,
   type PendingSnapshot,
   type Plugin,
+  type PluginInstallResult,
+  type PluginUninstallResult,
   type RuntimeEventPayloads,
   type RuntimeFacade,
   type RuntimeModes,
@@ -211,6 +213,29 @@ export class Runtime implements RuntimeFacade {
   bail(event: string, payload?: unknown): unknown {
     const hooks: HookRegistry = this.pluginHost.hooks;
     return hooks.bail(event, payload);
+  }
+
+  /** Installs one plugin at runtime; see `RuntimeFacade.installPlugin`. */
+  installPlugin(plugin: Plugin): Promise<PluginInstallResult> {
+    return this.enqueueLifecycle(async () => {
+      this.assertActive();
+      await this.ready;
+      return this.pluginHost.install(plugin);
+    });
+  }
+
+  /** Uninstalls a plugin; see `RuntimeFacade.uninstallPlugin`. */
+  uninstallPlugin(id: string, options?: { cascade?: boolean }): Promise<PluginUninstallResult> {
+    return this.enqueueLifecycle(async () => {
+      this.assertActive();
+      await this.ready;
+      // The in-flight command may belong to the plugin being removed; its
+      // handler would keep running while its registrations vanish.
+      if (this.commandInFlight) {
+        return { ok: false as const, reason: 'command-in-flight' as const, id };
+      }
+      return this.pluginHost.uninstall(id, options);
+    });
   }
 
   /** Starts a run. The promise resolves when the run ends, not when it begins. */

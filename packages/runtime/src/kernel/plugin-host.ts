@@ -26,7 +26,9 @@ import type {
   Logger,
   Plugin,
   PluginContext,
+  PluginInstallResult,
   PluginRequires,
+  PluginUninstallResult,
   RuntimeFacade,
   RuntimeStatus,
   ServiceRegistry,
@@ -59,6 +61,8 @@ interface PluginState {
   tasks: Set<Promise<void>>;
   /** Tokens this plugin read via `get`/`tryGet`/`watch`; enables dependents checks. */
   consumed: Set<ServiceToken<unknown>>;
+  /** Tokens this plugin provided; enables dependents checks and uninstall. */
+  provided: Set<ServiceToken<unknown>>;
   /** Fresh-run resets registered via `PluginContext.onFreshRun`. */
   freshRunCallbacks: Array<{ run: () => (() => void) | void }>;
 }
@@ -297,6 +301,7 @@ export class PluginHost {
       disposables,
       tasks,
       consumed,
+      provided,
       freshRunCallbacks: [],
     };
 
@@ -353,6 +358,9 @@ export class PluginHost {
       await plugin.setup(context);
     } catch (error) {
       this.options.logger.error(`Plugin setup failed: ${plugin.id}`, error);
+      // Roll back every side effect collected so far: a failed install must
+      // not leave half of a plugin behind (same discipline at startup).
+      await this.teardownState(state, 'setup-failed');
       throw error;
     }
     for (const token of provided) available.add(token.key);
@@ -365,22 +373,7 @@ export class PluginHost {
     this.states = [];
     this.setupDone = false;
     for (const state of states) {
-      state.source.cancel('teardown');
-      await this.joinTasks(state);
-      try {
-        await state.plugin.teardown?.();
-      } catch (error) {
-        this.options.logger.error(`Plugin teardown failed: ${state.plugin.id}`, error);
-      }
-      // Disposers are also reversed: last registered, first removed. Async
-      // disposers are awaited serially to keep the LIFO order meaningful.
-      for (const disposable of state.disposables.toReversed()) {
-        try {
-          await disposable();
-        } catch (error) {
-          this.options.logger.error(`Plugin disposable failed: ${state.plugin.id}`, error);
-        }
-      }
+      await this.teardownState(state, 'teardown');
     }
     // Every plugin-scope registration should be gone by now; anything left
     // means a plugin registered through the unscoped global view instead of
@@ -440,6 +433,148 @@ export class PluginHost {
         this.options.logger.error('Run scope dispose failed', error);
       }
     }
+  }
+
+  /**
+   * Tears down one plugin: cancels its signal (aborting tracked tasks),
+   * joins those tasks, runs `teardown()`, then disposes its collected
+   * disposables in reverse. The auto-collected registry disposables remove
+   * the plugin's commands, hooks, services, and transformers along the way.
+   * Errors are isolated; the state is removed from the host either way.
+   */
+  private async teardownState(state: PluginState, reason: string): Promise<void> {
+    const index = this.states.indexOf(state);
+    if (index >= 0) this.states.splice(index, 1);
+    state.source.cancel(reason);
+    await this.joinTasks(state);
+    try {
+      await state.plugin.teardown?.();
+    } catch (error) {
+      this.options.logger.error(`Plugin teardown failed: ${state.plugin.id}`, error);
+    }
+    // Disposers are also reversed: last registered, first removed. Async
+    // disposers are awaited serially to keep the LIFO order meaningful.
+    for (const disposable of state.disposables.toReversed()) {
+      try {
+        await disposable();
+      } catch (error) {
+        this.options.logger.error(`Plugin disposable failed: ${state.plugin.id}`, error);
+      }
+    }
+  }
+
+  /**
+   * Installs one plugin at runtime. Declaration errors (duplicate id,
+   * unsupported apiVersion) throw exactly like at startup; missing required
+   * services are soft (the plugin is skipped and reported, never retried
+   * automatically). Skipped plugins do not activate later when their
+   * dependencies appear — installing them again is the explicit path.
+   */
+  async install(plugin: Plugin): Promise<PluginInstallResult> {
+    if (!this.setupDone) {
+      throw new Error('Plugin host is not ready: setup has not finished.');
+    }
+    // Same declaration checks as startup: declaration bugs fail loudly.
+    if (this.states.some((state) => state.plugin.id === plugin.id)) {
+      throw new Error(`Duplicate plugin id: ${plugin.id}`);
+    }
+    if (plugin.apiVersion !== undefined && plugin.apiVersion !== SUPPORTED_PLUGIN_API_VERSION) {
+      throw new Error(
+        `Unsupported plugin apiVersion: ${plugin.id} declares ${plugin.apiVersion}, ` +
+          `this runtime supports ${SUPPORTED_PLUGIN_API_VERSION}.`,
+      );
+    }
+    this.warnAmbiguousRequires(plugin);
+
+    const available = new Set(this.services.providedKeys());
+    const missing = splitRequires(plugin).required.filter((token) => !available.has(token.key));
+    if (missing.length > 0) {
+      const names = missing.map((token) => `"${token.name}"`);
+      this.options.logger.warn(
+        `Plugin "${plugin.id}" skipped: missing required service ${names.join(', ')}`,
+      );
+      return {
+        ok: false,
+        reason: 'missing-deps',
+        id: plugin.id,
+        missing: missing.map((token) => token.name),
+      };
+    }
+
+    await this.setupPlugin(plugin, available);
+    this.hooks.emit('plugin:installed', { id: plugin.id });
+    return { ok: true, id: plugin.id };
+  }
+
+  /**
+   * Uninstalls one plugin and (under `cascade`) every plugin that consumes
+   * services it provides, transitively. Default refuses while dependents
+   * exist. The target's own registrations vanish through its collected
+   * disposables; pending interact commands of a removed plugin are skipped
+   * with a warning when they settle (existing semantics).
+   */
+  async uninstall(id: string, options?: { cascade?: boolean }): Promise<PluginUninstallResult> {
+    if (!this.setupDone) {
+      throw new Error('Plugin host is not ready: setup has not finished.');
+    }
+    const target = this.states.find((state) => state.plugin.id === id);
+    if (!target) {
+      return { ok: false, reason: 'unknown-plugin', id };
+    }
+
+    // Compute the removal set: the target plus, under cascade, the
+    // transitive closure of plugins consuming what the set provides.
+    const removeSet = new Set<PluginState>([target]);
+    if (options?.cascade === true) {
+      let changed = true;
+      while (changed) {
+        changed = false;
+        for (const state of this.states) {
+          if (removeSet.has(state)) continue;
+          const consumesFromSet = [...state.consumed].some((token) =>
+            [...removeSet].some((removed) => removed.provided.has(token)),
+          );
+          if (consumesFromSet) {
+            removeSet.add(state);
+            changed = true;
+          }
+        }
+      }
+    }
+
+    // Default: refuse while other plugins still consume removed services.
+    const dependents = this.states
+      .filter(
+        (state) =>
+          !removeSet.has(state) &&
+          [...state.consumed].some((token) =>
+            [...removeSet].some((removed) => removed.provided.has(token)),
+          ),
+      )
+      .map((state) => state.plugin.id);
+    if (dependents.length > 0) {
+      this.options.logger.warn(
+        `Plugin "${id}" not uninstalled: services still used by ${dependents.join(', ')}`,
+      );
+      return { ok: false, reason: 'dependents-active', id, dependents };
+    }
+
+    // Remove in reverse setup order: consumers before providers.
+    const doomed = this.states.filter((state) => removeSet.has(state)).toReversed();
+    for (const state of doomed) {
+      await this.teardownState(state, 'uninstall');
+      for (const token of state.provided) {
+        if (this.services.hasKey(token.key)) {
+          this.options.logger.warn(
+            `Service leaked after uninstall: "${token.name}" ` +
+              '(its provider registered outside its plugin scope)',
+          );
+        }
+      }
+    }
+    const cascaded = doomed.map((state) => state.plugin.id).filter((removed) => removed !== id);
+    this.hooks.emit('plugin:uninstalled', { id, cascaded });
+    return { ok: true, id, cascaded };
   }
 
   /**

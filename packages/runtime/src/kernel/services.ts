@@ -72,6 +72,16 @@ export class ServiceRegistryImpl implements ServiceRegistry {
     return [...this.values.values()].map((entry) => entry.name);
   }
 
+  /** Keys of every provided service; used to compute install availability. */
+  providedKeys(): symbol[] {
+    return [...this.values.keys()];
+  }
+
+  /** True when the token currently has a value; used by uninstall leak checks. */
+  hasKey(key: symbol): boolean {
+    return this.values.has(key);
+  }
+
   clear(): void {
     this.values.clear();
     this.watchers.clear();
