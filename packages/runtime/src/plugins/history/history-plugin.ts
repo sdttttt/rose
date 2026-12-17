@@ -93,9 +93,9 @@ export function createHistoryPlugin(): Plugin {
           at: typeof line.at === 'number' ? line.at : context.host.clock.now(),
         });
       });
-      context.hooks.on('story:start', (payload) => {
-        const start = payload as { restore?: unknown } | undefined;
-        if (!start?.restore) history.clear();
+      // Fresh runs start with an empty history; restores keep the saved one.
+      context.onFreshRun(() => {
+        history.clear();
       });
     },
     collectSaveData() {
