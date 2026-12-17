@@ -22,7 +22,7 @@
  */
 
 import type { JsonValue, Plugin } from '@rose/plugin-sdk';
-import { createServiceToken } from '@rose/plugin-sdk';
+import { createServiceToken, schema } from '@rose/plugin-sdk';
 
 export interface SeenTrackerOptions {
   /**
@@ -112,6 +112,15 @@ export function createSeenTrackerPlugin(options: SeenTrackerOptions = {}): Plugi
     collectSaveData(): JsonValue {
       return { v: 1, lines: [...state.lines], choices: [...state.choices] };
     },
+    // Unknown fields stay allowed so newer save versions remain loadable.
+    saveDataSchema: schema.object(
+      {
+        v: schema.number(),
+        lines: schema.array(schema.string()),
+        choices: schema.array(schema.string()),
+      },
+      { allowUnknownFields: true },
+    ),
 
     restoreSaveData(data: JsonValue): void {
       const restored = parseState(data);

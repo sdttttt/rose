@@ -18,6 +18,7 @@
  */
 
 import type { CommandMetadata, JsonValue, Plugin } from '@rose/plugin-sdk';
+import { schema, type Schema } from '@rose/plugin-sdk';
 
 const COMMANDS = ['vars.random', 'vars.add', 'vars.toggle', 'vars.copy'] as const;
 
@@ -31,37 +32,29 @@ function readName(args: Record<string, JsonValue>, key: string): string | undefi
   return typeof value === 'string' && value.length > 0 ? value : undefined;
 }
 
+/** Compile-time arg schemas: unknown fields are issues so typos surface. */
+const ARG_SCHEMAS: Record<(typeof COMMANDS)[number], Schema<unknown>> = {
+  'vars.random': schema.object({
+    min: schema.number(),
+    max: schema.number(),
+    into: schema.string({ minLength: 1 }),
+  }),
+  'vars.add': schema.object({
+    name: schema.string({ minLength: 1 }),
+    amount: schema.number(),
+  }),
+  'vars.toggle': schema.object({ name: schema.string({ minLength: 1 }) }),
+  'vars.copy': schema.object({
+    from: schema.string({ minLength: 1 }),
+    to: schema.string({ minLength: 1 }),
+  }),
+};
+
 /** Shared metadata: every command requires an object with string names. */
 function metadataFor(name: (typeof COMMANDS)[number]): CommandMetadata {
   return {
     summary: `vars-extras: ${name}`,
-    validateArgs(args, report) {
-      if (typeof args !== 'object' || args === null || Array.isArray(args)) {
-        report('args must be an object');
-        return;
-      }
-      const record = args as Record<string, JsonValue>;
-      if (name === 'vars.random') {
-        if (readNumber(record, 'min') === undefined)
-          report('min must be a finite number', { path: ['min'] });
-        if (readNumber(record, 'max') === undefined)
-          report('max must be a finite number', { path: ['max'] });
-        if (readName(record, 'into') === undefined)
-          report('into must be a variable name', { path: ['into'] });
-      } else if (name === 'vars.add') {
-        if (readName(record, 'name') === undefined)
-          report('name must be a variable name', { path: ['name'] });
-        if (readNumber(record, 'amount') === undefined)
-          report('amount must be a finite number', { path: ['amount'] });
-      } else if (name === 'vars.toggle' || name === 'vars.copy') {
-        const keys = name === 'vars.toggle' ? ['name'] : ['from', 'to'];
-        for (const key of keys) {
-          if (readName(record, key) === undefined) {
-            report(`${key} must be a variable name`, { path: [key] });
-          }
-        }
-      }
-    },
+    schema: ARG_SCHEMAS[name],
   };
 }
 

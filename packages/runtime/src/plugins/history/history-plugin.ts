@@ -5,8 +5,8 @@
  * save data. New runs start with an empty history; loads restore the saved one.
  */
 
-import type { Clock, HistoryEntry, HistoryService, JsonValue } from '@rose/plugin-sdk';
-import { HistoryServiceToken, type Plugin } from '@rose/plugin-sdk';
+import type { Clock, HistoryEntry, HistoryService, JsonValue, Plugin } from '@rose/plugin-sdk';
+import { HistoryServiceToken, schema } from '@rose/plugin-sdk';
 
 const MAX_ENTRIES = 200;
 
@@ -101,6 +101,19 @@ export function createHistoryPlugin(): Plugin {
     collectSaveData() {
       return service?.capture();
     },
+    // Fail-open gate matching this plugin's own lenient restore: entries
+    // must be objects with a text string; `at` is optional (the plugin
+    // fills it with the clock) and unknown fields pass through.
+    saveDataSchema: schema.array(
+      schema.object(
+        {
+          text: schema.string(),
+          speaker: schema.optional(schema.string()),
+          at: schema.optional(schema.number()),
+        },
+        { allowUnknownFields: true },
+      ),
+    ),
     restoreSaveData(data) {
       service?.restore(data);
     },
