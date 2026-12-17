@@ -61,6 +61,8 @@ const plugin: Plugin = {
 | `save:before`          | `{ slot }`                        | 存档即将写入槽位                             |
 | `save:after`           | `{ slot }`                        | 存档已写入存储                               |
 | `settings:change`      | `GameSettings`                    | 设置变化（settings 插件）                    |
+| `plugin:installed`     | `{ id }`                          | 插件经 `installPlugin` 在运行期安装完成      |
+| `plugin:uninstalled`   | `{ id, cascaded }`                | 插件被卸载；`cascaded` 列出连带卸载的依赖方  |
 | `debug:paused`         | `{ sceneId, pc }`                 | 调试闸门在断点或单步后暂停（仅 debug 插件）  |
 | `debug:vars`           | `{ name, value }`                 | 调试服务写入变量（仅 debug 插件）            |
 | `policy:advance`       | `{ source, x?, y?, speakerId? }`  | **策略点**：点击/按键即将推进本行（bail）    |
@@ -176,6 +178,39 @@ runtime 在三个交互决策点用 `bail` 征询插件意见。**没有订阅�
 | `InputControlToken` | 临时禁用点击推进（模态框打开时）                                                                                                                                                                           |
 
 依赖其他插件服务的插件：**硬依赖**（缺了就无法工作，如 `default-ui` 对 `LayerServiceToken`）用 `requires` 声明，宿主会保证提供者先启动、缺依赖时跳过并警告；**可选但希望排在提供者之后**的能力用 `requires: { optional: [...] }`；**纯可选降级**的能力用 `tryGet` / `watch`（参考 `default-ui`），因为宿主可能 `disableBuiltins` 或在无 DOM 的核心 runtime 中运行。
+
+## 动态插件管理
+
+`RuntimeFacade.installPlugin(plugin)` / `RuntimeFacade.uninstallPlugin(id, options?)` 支持运行期增删插件（mod 的内核面）。两者经与 start/restore/stop/destroy 相同的生命周期队列串行化，不会与运行状态迁移交错。
+
+### install 语义
+
+| 情形                                      | 行为                                                                                                                          |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| host 未 ready（setup 未完成）或已 destroy | 抛错                                                                                                                          |
+| id 与既有插件（含已安装的）重复           | 抛错——与启动期一致，声明错误硬失败                                                                                            |
+| `apiVersion` ≠ 1                          | 抛错——同启动期                                                                                                                |
+| required 依赖缺失                         | **软跳过**：警告 + 返回 `{ ok:false, reason:'missing-deps', missing }`，不保留等待重试；依赖出现后**显式再次 install** 才激活 |
+| `setup()` 抛错                            | 回滚已收集的全部副作用（effect 化保证零残留），错误 rethrow                                                                   |
+| 成功                                      | 服务即时可用，emit `plugin:installed`                                                                                         |
+
+被启动期或安装期跳过的插件**不会**因依赖后来出现而自动激活——显式安装是唯一激活路径。
+
+### uninstall 语义
+
+| 情形                              | 行为                                                                                                                        |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| id 未知                           | 返回 `{ ok:false, reason:'unknown-plugin' }`                                                                                |
+| 原子命令在飞（`commandInFlight`） | 返回 `{ ok:false, reason:'command-in-flight' }`——在飞 handler 可能属于被卸载的插件                                          |
+| 其他插件消费它提供的服务（默认）  | 返回 `{ ok:false, reason:'dependents-active', dependents }`——消费关系来自插件 setup 期间经 context 的 get/tryGet/watch 记账 |
+| `cascade: true`                   | 传递闭包内的依赖方一并卸载（逆 setup 序，消费者先卸），结果 `cascaded` 列出                                                 |
+| 卸载动作                          | cancel signal → join 在飞 task（5s 超时兜底）→ `teardown()` → 自动收集的 disposables 逆序 await → emit `plugin:uninstalled` |
+
+配套语义：
+
+- **挂起的 interact pending**：settle 时按 name 查 handler，缺失则警告并跳过（既有语义，运行不 stall）；
+- **存档**：被卸载插件不再向新存档贡献 pluginData/pluginStage 切片（按 installed 插件聚合）；restore 时未安装插件的切片被忽略（既有「未知忽略」策略）；旧档不破坏；
+- **注册残留**：经 context 注册的一切自动消失；经全局视图注册的残留会被警告点名。
 
 ## 稳定性承诺
 

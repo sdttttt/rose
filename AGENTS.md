@@ -98,7 +98,7 @@ CompiledStory（扁平指令、label -> pc、已解析目标、指纹）
 
 ### 插件
 
-- 插件通过 `createRuntime({ plugins })` 或 `createWebRuntime({ plugins })` 静态注册。
+- 插件经 `createRuntime({ plugins })` 或 `createWebRuntime({ plugins })` 静态注册；运行期增删走 `RuntimeFacade.installPlugin` / `uninstallPlugin`（经生命周期队列串行化，install 的声明错误硬失败、缺依赖软跳过且不自动重试，uninstall 默认拒绝有消费者的 provider、`cascade: true` 连带卸载，事件 `plugin:installed`/`plugin:uninstalled` 已入目录）。宿主侧 mod 装载器（web/desktop）尚未实现。
 - 内置插件：settings、audio、save、history（默认）；default-ui 位于 `presentation-dom`。setup 顺序由 `Plugin.requires` 依赖图决定（不动点调度：每轮运行依赖已就绪的插件，setup 中实际 provide 的服务即时解锁消费者；依赖始终缺失的插件跳过并警告），`order` 只是同轮内的排序提示。硬依赖用 `requires`（数组或 `{ required, optional }` 对象）声明——`optional` 不阻塞、只影响排序；纯可选降级用 `tryGet`/`watch`。
 - 可选调试设施：`createDebugPlugin()`（id `debug`，order 50，非默认开启）经内部 side-channel 暴露 `DebugServiceToken`（断点/单步/继续、jumpToLabel、setVar、快照订阅）；`DebugService` 契约在 `plugin-sdk`，闸门与通道是 `runtime` 内部模块。开发期面板在 `presentation-dom` 的 `./debug` 子路径、经 `@rose/web` 的 `./debug` 子路径动态加载，宿主应在 `import.meta.env.DEV` 分支中引入二者，保证生产构建不含调试代码。
 - `PluginContext` 提供 `host` 端口、按插件命名空间隔离的 `storage`、command/hook/service 注册表、`task(run)`（在飞任务 join + 取消链）、`onFreshRun(reset)`（新开局复位，restore 永不触发——机制化原 `story:start` 的 restore 门控），以及 `track()`。registry 调用（`hooks.on`/`commands.register`/`services.provide`/`services.watch`/`textTransforms.register|cascade`）返回的 disposer **自动收集**进插件作用域、teardown 逆序 await；`track()` 只用于其他资源（可接受异步清理函数）。全仓服务令牌目录在 `@rose/plugin-sdk` 的 `src/tokens.ts`（`SERVICE_TOKEN_CATALOG`），由 `token-catalog.test.ts` 审计。
@@ -161,6 +161,6 @@ Bun 使用隔离式 workspace 链接：一个包只能 import 自己 `package.js
 
 - `storage-mygo`（bbolt）尚未实现。
 - WASM：`wasm-expr` 提供基于 Rust（`packages/wasm-expr/rust`）的表达式求值引擎，经自定义 JSON ABI（`rose_alloc`/`rose_free`/`rose_eval`）与 `wasm-web` 桥接入，`createRuntime({ exprEngine })` 注入、失败回退 JS。基准结论：微型表达式求值 WASM 全面慢于 JS（边界序列化开销主导），WASM 只适合重计算场景。`wasm/expr.wasm` 产物已提交，无需 Rust 工具链即可使用。
-- V1 明确不包含：文本内联标记、热重载、外部插件动态加载、WebGL 后期特效（背景/立绘的 WebGL2 渲染已随 `presentation-gl` 可选启用）、存档缩略图、自制 DSL。（开发期调试面板与 `DebugService` 已随 2026-12 的调试设施落地，仅显式启用时打包。）
+- V1 明确不包含：文本内联标记、热重载（单插件热替换用「卸载 + 重装」替代）、宿主侧 mod 装载器（内核面 `installPlugin`/`uninstallPlugin` 已落地，web/desktop 的文件与打包入口待做）、WebGL 后期特效（背景/立绘的 WebGL2 渲染已随 `presentation-gl` 可选启用）、存档缩略图、自制 DSL。（开发期调试面板与 `DebugService` 已随 2026-12 的调试设施落地，仅显式启用时打包。）
 - 桌面壳（`apps/desktop` + `rose build --desktop`）已落地，目标平台 macOS（arm64）+ Windows（NSIS）；V1 不含：自动更新、签名/公证、逐游戏自定义图标（共用占位图标）、文件化存档（IndexedDB 在 WebView 内持久可用）、Linux 包、独立 Player 应用。桌面导出前置条件：完整 checkout + Rust stable + 仓库内 `bun install`；产物未签名，首次启动需绕过 Gatekeeper/SmartScreen。
 - Demo 剧本与资源位于 `apps/demo/src/story` 与 `apps/demo/public/assets`。
