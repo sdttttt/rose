@@ -5,26 +5,37 @@
  * dependency graph declared through `Plugin.requires`: every round runs the
  * plugins whose required services are all available, in ascending `order`
  * (ties keep registration order), and services provided during setup unlock
- * their consumers on a later round. Plugins whose dependencies never appear
+ * their consumers on a later round. Plugins with unsatisfied *optional* deps
+ * are parked and run after the fixpoint (so they still run when an optional
+ * provider never appears). Plugins whose required dependencies never appear
  * are skipped with a warning. Teardown runs in reverse setup order. Plugin
  * storage is namespaced so two plugins can safely reuse the same key names.
+ *
+ * Every disposer returned by a plugin's `hooks.on` / `commands.register` /
+ * `services.provide` / `services.watch` / `textTransforms.register` call is
+ * collected into the plugin's scope automatically (LIFO on teardown); the
+ * `PluginContext.track()` escape hatch remains for other resources.
  */
 
 import type {
   CancellationToken,
+  CommandRegistry,
   HostServices,
+  HookRegistry,
   JsonValue,
   Logger,
   Plugin,
   PluginContext,
+  PluginRequires,
   RuntimeFacade,
   RuntimeStatus,
   ServiceRegistry,
   ServiceToken,
   StageSnapshot,
   StorageAdapter,
+  TextTransformRegistry,
 } from '@rose/plugin-sdk';
-import { CancellationSource } from '../engine/cancellation';
+import { CancellationSource, MergedCancellationSource } from '../engine/cancellation';
 import { CommandRegistryImpl } from './commands';
 import { HookRegistryImpl } from './hooks';
 import { ServiceRegistryImpl } from './services';
@@ -42,8 +53,16 @@ interface PluginState {
   plugin: Plugin;
   context: PluginContext;
   source: CancellationSource;
-  disposables: Array<() => void>;
+  /** Disposables from explicit `track()` calls plus auto-collected ones. */
+  disposables: Array<() => void | Promise<void>>;
+  /** Tracked background tasks (see `PluginContext.task`); settle before teardown. */
+  tasks: Set<Promise<void>>;
+  /** Tokens this plugin read via `get`/`tryGet`/`watch`; enables dependents checks. */
+  consumed: Set<ServiceToken<unknown>>;
 }
+
+/** Grace period before teardown stops waiting for in-flight plugin tasks. */
+const TASK_JOIN_TIMEOUT_MS = 5000;
 
 /** Wraps a storage adapter so every plugin gets its own key space. */
 function namespacedStorage(storage: StorageAdapter, namespace: string): StorageAdapter {
@@ -69,9 +88,16 @@ function namespacedStorage(storage: StorageAdapter, namespace: string): StorageA
 /** The only plugin API version this runtime understands. */
 export const SUPPORTED_PLUGIN_API_VERSION = 1;
 
+interface RequiredSplit {
+  required: readonly ServiceToken<unknown>[];
+  optional: readonly ServiceToken<unknown>[];
+}
+
 export class PluginHost {
   // Shared registries live for the whole host lifetime.
-  readonly services = new ServiceRegistryImpl();
+  readonly services = new ServiceRegistryImpl((error) => {
+    this.options.logger.error('Service watch error', error);
+  });
   readonly commands = new CommandRegistryImpl();
   readonly textTransforms: TextTransformRegistryImpl = createTextTransformRegistry();
   readonly hooks = new HookRegistryImpl((error) => {
@@ -105,6 +131,7 @@ export class PluginHost {
             `this runtime supports ${SUPPORTED_PLUGIN_API_VERSION}.`,
         );
       }
+      this.warnAmbiguousRequires(plugin);
     }
 
     // Extra services (for example DOM layers) must exist before plugins run.
@@ -115,35 +142,56 @@ export class PluginHost {
 
     // Scheduling is a fixpoint over what plugins actually provide. Each
     // round scans the remaining plugins in `order` sequence and runs those
-    // whose `requires` are all available right now; tokens provided during
-    // setup become available immediately and unlock their consumers within
-    // the same round or a later one. The loop ends when a full round makes
-    // no progress, and the plugins still pending then wait on services that
-    // nobody provides — they are skipped with a warning. Without any
-    // `requires` this degenerates to the plain ascending-`order` sort.
+    // whose required services are all available right now; tokens provided
+    // during setup become available immediately and unlock their consumers
+    // within the same round or a later one. Plugins whose *optional* deps are
+    // missing are parked (they must not wait forever, but should still run
+    // after their optional providers when those show up). The loop ends when
+    // a full round makes no progress: parked plugins run first, and whatever
+    // still waits on missing required services is skipped with a warning.
+    // Without any `requires` this degenerates to the ascending-`order` sort.
     const pending = this.options.plugins.toSorted(
       (left, right) => (left.order ?? 100) - (right.order ?? 100),
     );
     const available = new Set(extraServices.map(([token]) => token.key));
+    const parked: Plugin[] = [];
 
-    while (pending.length > 0) {
+    while (pending.length > 0 || parked.length > 0) {
       let progress = false;
       for (let index = 0; index < pending.length;) {
         const plugin = pending[index]!;
-        const missing = this.unsatisfied(plugin, available);
-        if (missing.length > 0) {
+        const split = splitRequires(plugin);
+        const missingRequired = split.required.filter((token) => !available.has(token.key));
+        if (missingRequired.length > 0) {
           index += 1;
           continue;
         }
         pending.splice(index, 1);
+        const missingOptional = split.optional.filter((token) => !available.has(token.key));
+        if (missingOptional.length > 0) {
+          parked.push(plugin);
+          continue;
+        }
         await this.setupPlugin(plugin, available);
         progress = true;
       }
       if (!progress) {
+        if (parked.length > 0) {
+          // Optional providers never showed up; parked plugins run anyway.
+          // Their provides may still unlock remaining pending plugins.
+          const stillParked = parked.splice(0, parked.length);
+          for (const plugin of stillParked) {
+            await this.setupPlugin(plugin, available);
+            progress = true;
+          }
+          continue;
+        }
         // Nothing ran and no service appeared this round: every remaining
         // plugin waits on tokens that will never be provided.
         for (const plugin of pending) {
-          const missing = this.unsatisfied(plugin, available).map((token) => `"${token.name}"`);
+          const missing = splitRequires(plugin)
+            .required.filter((token) => !available.has(token.key))
+            .map((token) => `"${token.name}"`);
           this.options.logger.warn(
             `Plugin "${plugin.id}" skipped: missing required service ${missing.join(', ')}`,
           );
@@ -155,34 +203,97 @@ export class PluginHost {
     this.setupDone = true;
   }
 
-  /** Required tokens that are not available yet. */
-  private unsatisfied(plugin: Plugin, available: Set<symbol>): Array<ServiceToken<unknown>> {
-    return (plugin.requires ?? []).filter((token) => !available.has(token.key));
+  /** Warns when a plugin declares the same token required and optional. */
+  private warnAmbiguousRequires(plugin: Plugin): void {
+    const requires = plugin.requires;
+    if (!requires || Array.isArray(requires)) return;
+    const object = requires as PluginRequires;
+    const required = new Set((object.required ?? []).map((token) => token.key));
+    for (const token of object.optional ?? []) {
+      if (required.has(token.key)) {
+        this.options.logger.warn(
+          `Plugin "${plugin.id}" declares "${token.name}" as both required and optional; ` +
+            'treating it as required.',
+        );
+      }
+    }
   }
 
   /** Builds one plugin's context and runs its setup. */
   private async setupPlugin(plugin: Plugin, available: Set<symbol>): Promise<void> {
     // Each plugin gets its own cancellation signal and storage namespace.
     const source = new CancellationSource();
-    const disposables: Array<() => void> = [];
-    // Records what this plugin actually provides so the scheduler can
-    // unlock dependents; the registration itself lands in the shared
-    // registry, which still rejects duplicate tokens.
+    const disposables: Array<() => void | Promise<void>> = [];
+    const tasks = new Set<Promise<void>>();
+    // Records what this plugin provides (for scheduling) and consumes (for
+    // future dependents checks); the registrations themselves land in the
+    // shared registries, which still reject duplicate tokens.
     const provided = new Set<ServiceToken<unknown>>();
+    const consumed = new Set<ServiceToken<unknown>>();
+
     const services: ServiceRegistry = {
       provide: (token, value) => {
         provided.add(token);
-        return this.services.provide(token, value);
+        const dispose = this.services.provide(token, value);
+        disposables.push(dispose);
+        return dispose;
       },
-      get: (token) => this.services.get(token),
-      tryGet: (token) => this.services.tryGet(token),
+      get: (token) => {
+        consumed.add(token);
+        return this.services.get(token);
+      },
+      tryGet: (token) => {
+        consumed.add(token);
+        return this.services.tryGet(token);
+      },
+      watch: (token, listener) => {
+        consumed.add(token);
+        const dispose = this.services.watch(token, listener);
+        disposables.push(dispose);
+        return dispose;
+      },
     };
+    const commands: CommandRegistry = {
+      register: (name, handler, metadata) => {
+        const dispose = this.commands.register(name, handler, metadata);
+        disposables.push(dispose);
+        return dispose;
+      },
+      get: (name) => this.commands.get(name),
+      getMetadata: (name) => this.commands.getMetadata(name),
+    };
+    const hooks: HookRegistry = {
+      on: (event: string, handler: (payload: unknown) => void): (() => void) => {
+        const dispose = this.hooks.on(event, handler);
+        disposables.push(dispose);
+        return dispose;
+      },
+      emit: (event, payload) => this.hooks.emit(event, payload),
+      bail: (event: string, payload?: unknown): unknown => this.hooks.bail(event, payload),
+    };
+    const textTransforms: TextTransformRegistry = {
+      register: (transformer) => {
+        const dispose = this.textTransforms.register(transformer);
+        disposables.push(dispose);
+        return dispose;
+      },
+    };
+
+    const state: PluginState = {
+      plugin,
+      context: null as unknown as PluginContext,
+      source,
+      disposables,
+      tasks,
+      consumed,
+    };
+
     const context: PluginContext = {
       runtime: this.options.runtime,
-      commands: this.commands,
-      hooks: this.hooks,
+      commands,
+      hooks,
       services,
-      textTransforms: this.textTransforms,
+      textTransforms,
       host: this.options.host,
       storage: namespacedStorage(this.options.host.storage, plugin.id),
       signal: source.token,
@@ -190,9 +301,30 @@ export class PluginHost {
       track(disposable) {
         disposables.push(disposable);
       },
+      task(run) {
+        // The task signal merges the plugin signal: aborting the plugin
+        // (teardown/destroy) aborts the task so it can settle instead of
+        // hanging teardown.
+        const merged = new MergedCancellationSource([source.token]);
+        const promise = Promise.resolve().then(() => run(merged.token));
+        const settled = promise.then(
+          () => {},
+          () => {},
+        );
+        tasks.add(settled);
+        void settled.then(() => {
+          tasks.delete(settled);
+        });
+        // Mark the original promise handled (and log) even when the plugin
+        // fire-and-forgets the task; awaiting callers still see the rejection.
+        promise.catch((error) => {
+          state.context.log.error(`Plugin task failed: ${plugin.id}`, error);
+        });
+        return promise;
+      },
     };
+    state.context = context;
 
-    const state: PluginState = { plugin, context, source, disposables };
     this.states.push(state);
     try {
       await plugin.setup(context);
@@ -211,24 +343,64 @@ export class PluginHost {
     this.setupDone = false;
     for (const state of states) {
       state.source.cancel('teardown');
+      await this.joinTasks(state);
       try {
         await state.plugin.teardown?.();
       } catch (error) {
         this.options.logger.error(`Plugin teardown failed: ${state.plugin.id}`, error);
       }
-      // Disposers are also reversed: last registered, first removed.
+      // Disposers are also reversed: last registered, first removed. Async
+      // disposers are awaited serially to keep the LIFO order meaningful.
       for (const disposable of state.disposables.toReversed()) {
         try {
-          disposable();
+          await disposable();
         } catch (error) {
           this.options.logger.error(`Plugin disposable failed: ${state.plugin.id}`, error);
         }
+      }
+    }
+    // Every plugin-scope registration should be gone by now; anything left
+    // means a plugin registered through the unscoped global view instead of
+    // its context. Surface it before the final safety-net clear.
+    const extraNames = new Set((this.options.extraServices ?? []).map(([token]) => token.name));
+    for (const name of this.services.providedNames()) {
+      if (!extraNames.has(name)) {
+        this.options.logger.warn(
+          `Service leaked after teardown: "${name}" (its provider did not clean up)`,
+        );
       }
     }
     this.services.clear();
     this.commands.clear();
     this.textTransforms.clear();
     this.hooks.clear();
+  }
+
+  /**
+   * Waits for a plugin's tracked tasks to settle. The plugin signal is
+   * already cancelled at this point, so well-behaved tasks settle on their
+   * own; the timeout only guards against ones that ignore the signal.
+   */
+  private async joinTasks(state: PluginState): Promise<void> {
+    const tasks = [...state.tasks];
+    if (tasks.length === 0) return;
+    let settled = false;
+    let timer: number | undefined;
+    await Promise.race([
+      Promise.all(tasks).then(() => {
+        settled = true;
+      }),
+      new Promise<void>((resolve) => {
+        timer = this.options.host.clock.setTimeout(resolve, TASK_JOIN_TIMEOUT_MS);
+      }),
+    ]);
+    if (timer !== undefined) this.options.host.clock.clearTimeout(timer);
+    if (!settled) {
+      this.options.logger.error(
+        `Plugin "${state.plugin.id}" tasks did not settle within ${TASK_JOIN_TIMEOUT_MS}ms; ` +
+          'continuing teardown.',
+      );
+    }
   }
 
   /** Collects plugin save data. A failing plugin is logged and skipped. */
@@ -294,6 +466,20 @@ export class PluginHost {
       }
     }
   }
+}
+
+/** Normalizes the array or object form of `Plugin.requires`. */
+function splitRequires(plugin: Plugin): RequiredSplit {
+  const requires = plugin.requires;
+  if (!requires) return { required: [], optional: [] };
+  if (Array.isArray(requires)) {
+    return { required: requires as readonly ServiceToken<unknown>[], optional: [] };
+  }
+  const object = requires as PluginRequires;
+  return {
+    required: object.required ?? [],
+    optional: object.optional ?? [],
+  };
 }
 
 export type { RuntimeStatus, CancellationToken };

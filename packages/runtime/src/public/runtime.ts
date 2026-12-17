@@ -33,7 +33,7 @@ import {
   type SaveRecordV1,
   type ServiceRegistry,
 } from '@rose/plugin-sdk';
-import { CancellationSource } from '../engine/cancellation';
+import { CancellationSource, MergedCancellationSource } from '../engine/cancellation';
 import type { ExecutionState, Pending } from '../engine/state';
 import { attachDebugChannel } from '../kernel/debug-channel';
 import { ExecutionGate, type GatePoint } from '../kernel/debug-gate';
@@ -976,6 +976,17 @@ export class Runtime implements RuntimeFacade {
       services: this.pluginHost.services,
       stage: this.ports.stage,
       wait: (ms: number) => this.wait(ms, token),
+      task: <T>(run: (signal: CancellationToken) => T | Promise<T>): Promise<T> => {
+        // The task signal merges the command signal: when a stop/restore/
+        // destroy cancels the run, in-flight command tasks abort and settle
+        // instead of hanging the run loop forever.
+        const merged = new MergedCancellationSource([token]);
+        const promise = Promise.resolve().then(() => run(merged.token)) as Promise<T>;
+        promise.catch((error) => {
+          this.logger.error('Command task failed', error);
+        });
+        return promise;
+      },
     };
   }
 

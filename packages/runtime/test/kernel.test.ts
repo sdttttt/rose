@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   createServiceToken,
+  type CancellationToken,
   type JsonValue,
   type Logger,
   type Plugin,
@@ -37,11 +38,12 @@ function createHost(
   plugins: Plugin[],
   options: {
     logger?: Logger;
+    clock?: FakeClock;
     extraServices?: Array<[import('@rose/plugin-sdk').ServiceToken<unknown>, unknown]>;
     storage?: MemoryStorage;
   } = {},
-): { host: PluginHost; storage: MemoryStorage; logger: Logger } {
-  const clock = new FakeClock();
+): { host: PluginHost; storage: MemoryStorage; logger: Logger; clock: FakeClock } {
+  const clock = options.clock ?? new FakeClock();
   const storage = options.storage ?? new MemoryStorage();
   const logger = options.logger ?? recordingLogger().logger;
   const host = new PluginHost({
@@ -58,7 +60,7 @@ function createHost(
     logger,
     ...(options.extraServices === undefined ? {} : { extraServices: options.extraServices }),
   });
-  return { host, storage, logger };
+  return { host, storage, logger, clock };
 }
 
 describe('PluginHost lifecycle', () => {
@@ -585,6 +587,338 @@ describe('PluginHost registries', () => {
 
     await host.teardown();
     expect(host.hooks.bail('late')).toBeUndefined();
+  });
+});
+
+describe('PluginHost auto-collection', () => {
+  it('collects registry disposers without an explicit track()', async () => {
+    const token = createServiceToken<string>('auto-collect');
+    let hookFired = false;
+    const { host } = createHost([
+      {
+        id: 'auto',
+        setup(context) {
+          context.hooks.on('some-event', () => {
+            hookFired = true;
+          });
+          context.commands.register('auto.cmd', () => {});
+          context.services.provide(token, 'value');
+          context.textTransforms.register((line) => line);
+          context.services.watch(token, () => {});
+        },
+      },
+    ]);
+    await host.setup();
+    expect(host.commands.get('auto.cmd')).toBeTypeOf('function');
+    expect(host.services.tryGet(token)).toBe('value');
+    await host.teardown();
+    expect(host.commands.get('auto.cmd')).toBeUndefined();
+    expect(host.services.tryGet(token)).toBeUndefined();
+    host.hooks.emit('some-event');
+    expect(hookFired).toBe(false);
+  });
+
+  it('keeps working when a plugin still wraps disposers in track()', async () => {
+    const token = createServiceToken<string>('double-dispose');
+    const { host } = createHost([
+      {
+        id: 'explicit',
+        setup(context) {
+          // Explicit track plus auto-collection runs the disposer twice;
+          // registry disposers are idempotent so this stays harmless.
+          context.track(context.services.provide(token, 'value'));
+        },
+      },
+    ]);
+    await host.setup();
+    expect(host.services.tryGet(token)).toBe('value');
+    await expect(host.teardown()).resolves.toBeUndefined();
+    expect(host.services.tryGet(token)).toBeUndefined();
+  });
+
+  it('awaits async disposables in LIFO order', async () => {
+    const order: string[] = [];
+    const { host } = createHost([
+      {
+        id: 'async',
+        setup(context) {
+          context.track(async () => {
+            await Promise.resolve();
+            order.push('first');
+          });
+          context.track(() => order.push('sync-middle'));
+          context.track(async () => {
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            order.push('last');
+          });
+        },
+      },
+    ]);
+    await host.setup();
+    await expect(host.teardown()).resolves.toBeUndefined();
+    expect(order).toEqual(['last', 'sync-middle', 'first']);
+  });
+});
+
+describe('PluginContext.task', () => {
+  it('aborts the task signal on teardown and joins the task before disposers', async () => {
+    const order: string[] = [];
+    let taskSignal: CancellationToken | null = null;
+    const { host } = createHost([
+      {
+        id: 'tasks',
+        setup(context) {
+          void context.task(async (signal) => {
+            taskSignal = signal;
+            await new Promise<void>((resolve) => {
+              signal.onAbort(() => resolve());
+            });
+            order.push('task:done');
+          });
+          context.track(() => order.push('disposer'));
+        },
+      },
+    ]);
+    await host.setup();
+    await expect(host.teardown()).resolves.toBeUndefined();
+    expect(taskSignal?.aborted).toBe(true);
+    // The task settled before disposers ran.
+    expect(order).toEqual(['task:done', 'disposer']);
+  });
+
+  it('continues teardown when a task ignores the abort signal', async () => {
+    const { logger, errors } = recordingLogger();
+    const clock = new FakeClock();
+    const { host } = createHost(
+      [
+        {
+          id: 'stubborn',
+          setup(context) {
+            void context.task(() => new Promise<void>(() => {}));
+          },
+        },
+      ],
+      { logger, clock },
+    );
+    await host.setup();
+    const teardown = host.teardown();
+    // FakeClock fires pending timers regardless of due time.
+    clock.advance(1);
+    await expect(teardown).resolves.toBeUndefined();
+    expect(errors.some((entry) => String(entry[0]).includes('did not settle within'))).toBe(true);
+  });
+
+  it('still lets awaiting callers see task rejections', async () => {
+    const { logger, errors } = recordingLogger();
+    const { host } = createHost(
+      [
+        {
+          id: 'failing',
+          setup(context) {
+            void context.task(async () => {
+              throw new Error('task exploded');
+            });
+          },
+        },
+      ],
+      { logger },
+    );
+    await host.setup();
+    await expect(host.teardown()).resolves.toBeUndefined();
+    expect(errors.some((entry) => String(entry[0]).includes('Plugin task failed: failing'))).toBe(
+      true,
+    );
+  });
+});
+
+describe('PluginHost service watch', () => {
+  it('notifies watchers that subscribe before the provider runs', async () => {
+    const token = createServiceToken<string>('watch-before');
+    const seen: string[] = [];
+    const { host } = createHost([
+      {
+        id: 'watcher',
+        setup(context) {
+          context.services.watch(token, (value) => seen.push(value));
+        },
+      },
+      {
+        id: 'provider',
+        setup(context) {
+          context.services.provide(token, 'ready');
+        },
+      },
+    ]);
+    await host.setup();
+    expect(seen).toEqual(['ready']);
+  });
+
+  it('fires immediately for watchers registered after the service exists', async () => {
+    const token = createServiceToken<string>('watch-after');
+    const seen: string[] = [];
+    const { host } = createHost([
+      {
+        id: 'provider',
+        order: 10,
+        setup(context) {
+          context.services.provide(token, 'early');
+        },
+      },
+      {
+        id: 'watcher',
+        order: 20,
+        setup(context) {
+          context.services.watch(token, (value) => seen.push(value));
+        },
+      },
+    ]);
+    await host.setup();
+    expect(seen).toEqual(['early']);
+  });
+
+  it('isolates watch listener errors from the provider', async () => {
+    const token = createServiceToken<string>('watch-error');
+    const { logger, errors } = recordingLogger();
+    const { host } = createHost(
+      [
+        {
+          id: 'provider',
+          setup(context) {
+            context.services.watch(token, () => {
+              throw new Error('watch failed');
+            });
+            context.services.provide(token, 'value');
+          },
+        },
+      ],
+      { logger },
+    );
+    await host.setup();
+    expect(errors.some((entry) => String(entry[0]).includes('Service watch error'))).toBe(true);
+    expect(host.services.tryGet(token)).toBe('value');
+  });
+});
+
+describe('PluginHost optional requires', () => {
+  it('runs optional consumers after their provider when it exists', async () => {
+    const token = createServiceToken<string>('optional-dep');
+    const order: string[] = [];
+    const { host } = createHost([
+      {
+        id: 'consumer',
+        order: 10,
+        requires: { optional: [token] },
+        setup() {
+          order.push('consumer');
+        },
+      },
+      {
+        id: 'provider',
+        order: 20,
+        setup(context) {
+          order.push('provider');
+          context.services.provide(token, 'ready');
+        },
+      },
+    ]);
+    await host.setup();
+    expect(order).toEqual(['provider', 'consumer']);
+  });
+
+  it('runs optional consumers anyway when the provider never appears', async () => {
+    const token = createServiceToken<string>('optional-never');
+    const ran: string[] = [];
+    const { host } = createHost([
+      {
+        id: 'consumer',
+        requires: { optional: [token] },
+        setup() {
+          ran.push('consumer');
+        },
+      },
+      {
+        id: 'other',
+        setup() {
+          ran.push('other');
+        },
+      },
+    ]);
+    await host.setup();
+    // The consumer still runs, after the fixpoint gave up on the provider.
+    expect(ran).toEqual(['other', 'consumer']);
+  });
+
+  it('unlocks a skipped provider when a parked plugin provides its service', async () => {
+    const missing = createServiceToken<string>('unlock-root');
+    const token = createServiceToken<string>('unlock-leaf');
+    const ran: string[] = [];
+    const { host } = createHost([
+      {
+        id: 'leaf',
+        requires: [token],
+        setup() {
+          ran.push('leaf');
+        },
+      },
+      {
+        id: 'middle',
+        requires: { optional: [missing] },
+        setup(context) {
+          ran.push('middle');
+          context.services.provide(token, 'value');
+        },
+      },
+    ]);
+    await host.setup();
+    expect(ran).toEqual(['middle', 'leaf']);
+  });
+
+  it('warns when a token is declared both required and optional', async () => {
+    const token = createServiceToken<string>('ambiguous-dep');
+    const { logger, warnings } = recordingLogger();
+    const { host } = createHost(
+      [
+        {
+          id: 'ambiguous',
+          requires: { required: [token], optional: [token] },
+          setup() {},
+        },
+      ],
+      { logger },
+    );
+    await host.setup();
+    expect(warnings.some((entry) => String(entry[0]).includes('both required and optional'))).toBe(
+      true,
+    );
+  });
+});
+
+describe('PluginHost teardown leak check', () => {
+  it('warns about services registered outside any plugin scope', async () => {
+    const token = createServiceToken<string>('leaky-service');
+    const { logger, warnings } = recordingLogger();
+    const { host } = createHost([{ id: 'idle', setup() {} }], { logger });
+    await host.setup();
+    // A rogue registration through the unscoped global view.
+    host.services.provide(token, 'rogue');
+    await expect(host.teardown()).resolves.toBeUndefined();
+    expect(
+      warnings.some((entry) =>
+        String(entry[0]).includes('Service leaked after teardown: "leaky-service"'),
+      ),
+    ).toBe(true);
+  });
+
+  it('does not warn for host-provided extra services', async () => {
+    const token = createServiceToken<string>('extra-leak');
+    const { logger, warnings } = recordingLogger();
+    const { host } = createHost([{ id: 'idle', setup() {} }], {
+      logger,
+      extraServices: [[token, 'injected']],
+    });
+    await host.setup();
+    await expect(host.teardown()).resolves.toBeUndefined();
+    expect(warnings).toEqual([]);
   });
 });
 
