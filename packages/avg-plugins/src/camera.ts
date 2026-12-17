@@ -400,12 +400,8 @@ export function createCameraPlugin(options: CameraOptions = {}): Plugin {
 
       // A fresh run snaps back to identity; on a restore the framework
       // applies the saved framing through applyStageState instead, so the
-      // reset must stay gated on the restore flag.
-      context.track(
-        context.runtime.on('story:start', (payload) => {
-          if (!payload.restore) snapToIdentity();
-        }),
-      );
+      // reset must not fire on restored runs.
+      context.onFreshRun(() => snapToIdentity());
 
       context.track(() => {
         scene.style.transform = '';

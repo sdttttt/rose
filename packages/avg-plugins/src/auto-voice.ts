@@ -60,10 +60,10 @@ export function createAutoVoicePlugin(options: AutoVoiceOptions = {}): Plugin {
     order: 62,
     setup(context) {
       context.textTransforms.register(transformer);
-      context.hooks.on('story:start', (payload) => {
-        // Fresh runs restart per-speaker counters; restores keep them so
-        // the next new line continues after the restored history.
-        if (!payload.restore) counters.clear();
+      // Fresh runs restart per-speaker counters; restores keep them so the
+      // next new line continues after the restored history.
+      context.onFreshRun(() => {
+        counters.clear();
       });
     },
   };

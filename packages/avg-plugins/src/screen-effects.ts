@@ -172,12 +172,9 @@ export function createScreenEffectsPlugin(options: ScreenEffectsOptions = {}): P
       });
 
       // A fresh run clears the layer; on a restore the framework applies the
-      // saved wash through applyStageState instead.
-      context.track(
-        context.runtime.on('story:start', (payload) => {
-          if (!payload.restore) paint({ ...CLEAR_TINT });
-        }),
-      );
+      // saved wash through applyStageState instead, so the reset must not
+      // fire on restored runs.
+      context.onFreshRun(() => paint({ ...CLEAR_TINT }));
     },
 
     collectStageState() {
