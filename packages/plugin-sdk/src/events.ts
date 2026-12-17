@@ -73,6 +73,15 @@ export interface RuntimeEventPayloads {
   /** The debug service wrote a story variable. */
   'debug:vars': { name: string; value: JsonValue };
 
+  /** A plugin finished installing at runtime (see `RuntimeFacade.installPlugin`). */
+  'plugin:installed': { id: string };
+  /**
+   * A plugin finished uninstalling (see `RuntimeFacade.uninstallPlugin`).
+   * `cascaded` lists the ids of dependent plugins removed together with it
+   * when the caller passed `cascade: true`.
+   */
+  'plugin:uninstalled': { id: string; cascaded: string[] };
+
   /**
    * A tap or Space/Enter is about to advance the current line. Dispatched
    * with `bail`: returning `false` vetoes this single advance attempt.

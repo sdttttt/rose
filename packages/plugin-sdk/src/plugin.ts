@@ -1,8 +1,11 @@
 /**
  * Plugin contract and the slice of the runtime that plugins may use.
  *
- * Plugins are registered statically. They can add services, commands, and
- * hooks, and they can store JSON data inside save records.
+ * Plugins are registered statically through the host's plugin list; the
+ * runtime can also install/uninstall them while running (see
+ * `RuntimeFacade.installPlugin` / `uninstallPlugin`). Plugins can add
+ * services, commands, and hooks, and they can store JSON data inside save
+ * records.
  */
 
 import type { JsonValue } from './json';
@@ -80,6 +83,26 @@ export interface DebugSnapshot {
   pending: DebugPendingSummary | null;
 }
 
+/** Result of `RuntimeFacade.installPlugin`. */
+export type PluginInstallResult =
+  | { ok: true; id: string }
+  | { ok: false; reason: 'missing-deps'; id: string; missing: string[] };
+
+/** Result of `RuntimeFacade.uninstallPlugin`. */
+export type PluginUninstallResult =
+  | {
+      ok: true;
+      id: string /** Plugins removed together with it under `cascade`. */;
+      cascaded: string[];
+    }
+  | {
+      ok: false;
+      reason: 'unknown-plugin' | 'dependents-active' | 'command-in-flight';
+      id: string;
+      /** Present when `reason` is `'dependents-active'`. */
+      dependents?: string[];
+    };
+
 /** The narrow runtime API available to plugins and UI. */
 export interface RuntimeFacade {
   start(sceneId?: string): Promise<void>;
@@ -109,6 +132,27 @@ export interface RuntimeFacade {
     payload: RuntimeEventPayloads[K],
   ): RuntimePolicyResults[K] | undefined;
   bail(event: string, payload?: unknown): unknown;
+  /**
+   * Installs one plugin at runtime. Declaration errors (duplicate id against
+   * any existing plugin, unsupported `apiVersion`) throw exactly like at
+   * startup; a failed `setup()` rolls back every side effect collected so
+   * far and rethrows. Missing required services are soft: the plugin is
+   * skipped with a warning and the result reports the missing token names —
+   * a skipped plugin is *not* retried when its dependencies show up later;
+   * installing it again is the explicit activation path. Installations are
+   * serialized through the same lifecycle queue as start/restore/stop.
+   */
+  installPlugin(plugin: Plugin): Promise<PluginInstallResult>;
+  /**
+   * Uninstalls a previously added plugin (builtin or installed). By default
+   * the uninstall is refused while other plugins still consume services the
+   * target provides; `cascade: true` removes those dependents first, in
+   * reverse setup order. Uninstalling rejects while an atomic plugin command
+   * is in flight. Save records keep their old slices — the uninstalled
+   * plugin simply stops contributing to new saves, and restores ignore
+   * slices whose plugin is gone.
+   */
+  uninstallPlugin(id: string, options?: { cascade?: boolean }): Promise<PluginUninstallResult>;
 }
 
 /** Host adapters injected by the application. */
