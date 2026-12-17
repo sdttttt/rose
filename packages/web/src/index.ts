@@ -14,11 +14,10 @@ import type {
   EnvPort,
   Logger,
   Plugin,
-  ServiceToken,
   StorageAdapter,
   WasmBridge,
 } from '@rose/plugin-sdk';
-import { SettingsServiceToken } from '@rose/plugin-sdk';
+import { servicePair, SettingsServiceToken } from '@rose/plugin-sdk';
 import { createRuntime, compileStory, type CompiledStory, type StoryInput } from '@rose/runtime';
 import type { ExprEngine, Runtime } from '@rose/runtime';
 import {
@@ -146,16 +145,17 @@ export function createWebRuntime(options: CreateWebRuntimeOptions): Runtime {
 
   // Optional asset preloader: published as a service so plugins can look it
   // up (AssetLoaderToken); the core itself never requires preloading.
-  const extraServices: Array<[ServiceToken<unknown>, unknown]> = [
-    [LayerServiceToken, presentation.layers],
-    [InputControlToken, presentation.input],
+  // servicePair keeps the value type-checked against its token.
+  const extraServices = [
+    servicePair(LayerServiceToken, presentation.layers),
+    servicePair(InputControlToken, presentation.input),
   ];
   if (options.assetLoader !== false) {
     const loader =
       typeof options.assetLoader === 'function'
         ? options.assetLoader(assets)
         : new WebAssetLoader({ assets });
-    extraServices.push([AssetLoaderToken, loader]);
+    extraServices.push(servicePair(AssetLoaderToken, loader));
   }
 
   runtime = createRuntime({
