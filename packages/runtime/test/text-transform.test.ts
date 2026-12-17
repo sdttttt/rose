@@ -8,6 +8,7 @@
 
 import { describe, expect, it } from 'vitest';
 import type { DialogueLine, Plugin } from '@rose/plugin-sdk';
+import { createTextTransformRegistry } from '@rose/plugin-sdk';
 import { createTestHarness, FakePresenter } from '../src/testing';
 import { makeStory, waitFor } from './helpers';
 
@@ -182,5 +183,78 @@ describe('text transform pipeline', () => {
     await harness.runtime.start();
     expect(order).toEqual(['transform:a', 'present:a', 'transform:b', 'present:b']);
     void waitFor;
+  });
+});
+
+describe('cascade text transformers', () => {
+  it('wraps the rest of the pipeline through next()', async () => {
+    const plugin: Plugin = {
+      id: 'cascade-plugin',
+      setup(context) {
+        // First registered cascade transformer is the outermost wrapper.
+        context.textTransforms.cascade((line, _context, next) => {
+          const inner = next({ ...line, text: `${line.text}!` });
+          return { ...inner, text: `<<${inner.text}>>` };
+        });
+        context.textTransforms.register((line) => ({ ...line, text: line.text.toUpperCase() }));
+      },
+    };
+    const harness = createTestHarness({
+      story: makeStory('cascade', [{ op: 'say', text: 'hello' }, { op: 'end' }]),
+      plugins: [plugin],
+    });
+    await harness.runtime.start();
+    expect((harness.presenter as FakePresenter).says.map((line) => line.text)).toEqual([
+      '<<HELLO!>>',
+    ]);
+  });
+
+  it('short-circuits later transformers by skipping next()', async () => {
+    const plugin: Plugin = {
+      id: 'gate-plugin',
+      setup(context) {
+        context.textTransforms.cascade((line, _context, next) =>
+          line.text.startsWith('raw:') ? line : next(line),
+        );
+        context.textTransforms.register((line) => ({ ...line, text: 'replaced' }));
+      },
+    };
+    const harness = createTestHarness({
+      story: makeStory('cascade-gate', [
+        { op: 'say', text: 'raw:verbatim' },
+        { op: 'say', text: 'normal' },
+        { op: 'end' },
+      ]),
+      plugins: [plugin],
+    });
+    await harness.runtime.start();
+    expect((harness.presenter as FakePresenter).says.map((line) => line.text)).toEqual([
+      'raw:verbatim',
+      'replaced',
+    ]);
+  });
+
+  it('logs failing cascade transformers and continues with their input', () => {
+    const errors: unknown[][] = [];
+    const registry = createTextTransformRegistry((error) => errors.push([error]));
+    registry.cascade((line, _context, next) => {
+      if (line.text === 'boom') throw new Error('cascade failed');
+      return next({ ...line, text: `${line.text}-a` });
+    });
+    registry.register((line) => ({ ...line, text: `${line.text}-b` }));
+    const line: DialogueLine = { text: 'boom' };
+    expect(registry.apply(line, { sceneId: 's', pc: 0, vars: {} }).text).toBe('boom-b');
+    expect(errors).toHaveLength(1);
+    const ok: DialogueLine = { text: 'fine' };
+    expect(registry.apply(ok, { sceneId: 's', pc: 0, vars: {} }).text).toBe('fine-a-b');
+  });
+
+  it('treats invalid cascade results as no-ops', () => {
+    const registry = createTextTransformRegistry();
+    // Cast: simulating a badly written transformer.
+    registry.cascade((() => 'not a line') as never);
+    registry.register((line) => ({ ...line, text: `${line.text}!` }));
+    const line: DialogueLine = { text: 'kept' };
+    expect(registry.apply(line, { sceneId: 's', pc: 0, vars: {} }).text).toBe('kept!');
   });
 });

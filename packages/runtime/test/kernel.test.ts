@@ -922,6 +922,128 @@ describe('PluginHost teardown leak check', () => {
   });
 });
 
+describe('PluginHost fresh-run scope', () => {
+  it('fires resets in setup order and disposes their cleanups in reverse', async () => {
+    const order: string[] = [];
+    const { host } = createHost([
+      {
+        id: 'a',
+        setup(context) {
+          context.onFreshRun(() => {
+            order.push('reset:a');
+            return () => order.push('cleanup:a');
+          });
+        },
+      },
+      {
+        id: 'b',
+        setup(context) {
+          context.onFreshRun(() => {
+            order.push('reset:b');
+            return () => order.push('cleanup:b');
+          });
+        },
+      },
+    ]);
+    await host.setup();
+    host.beginRunScope();
+    host.fireFreshRun();
+    expect(order).toEqual(['reset:a', 'reset:b']);
+    await expect(host.endRunScope()).resolves.toBeUndefined();
+    expect(order).toEqual(['reset:a', 'reset:b', 'cleanup:b', 'cleanup:a']);
+    // The scope is empty afterwards; ending it again is a no-op.
+    await expect(host.endRunScope()).resolves.toBeUndefined();
+    expect(order).toEqual(['reset:a', 'reset:b', 'cleanup:b', 'cleanup:a']);
+  });
+
+  it('isolates failing resets without blocking the others', async () => {
+    const order: string[] = [];
+    const { logger, errors } = recordingLogger();
+    const { host } = createHost(
+      [
+        {
+          id: 'bad',
+          setup(context) {
+            context.onFreshRun(() => {
+              throw new Error('reset failed');
+            });
+          },
+        },
+        {
+          id: 'good',
+          setup(context) {
+            context.onFreshRun(() => {
+              order.push('reset:good');
+            });
+          },
+        },
+      ],
+      { logger },
+    );
+    await host.setup();
+    host.beginRunScope();
+    host.fireFreshRun();
+    expect(order).toEqual(['reset:good']);
+    expect(
+      errors.some((entry) => String(entry[0]).includes('Plugin fresh-run reset failed: bad')),
+    ).toBe(true);
+  });
+
+  it('keeps running when a cleanup throws', async () => {
+    const order: string[] = [];
+    const { logger, errors } = recordingLogger();
+    const { host } = createHost(
+      [
+        {
+          id: 'a',
+          setup(context) {
+            context.onFreshRun(() => () => {
+              throw new Error('cleanup failed');
+            });
+          },
+        },
+        {
+          id: 'b',
+          setup(context) {
+            context.onFreshRun(() => () => order.push('cleanup:b'));
+          },
+        },
+      ],
+      { logger },
+    );
+    await host.setup();
+    host.beginRunScope();
+    host.fireFreshRun();
+    await expect(host.endRunScope()).resolves.toBeUndefined();
+    expect(order).toEqual(['cleanup:b']);
+    expect(errors.some((entry) => String(entry[0]).includes('Run scope dispose failed'))).toBe(
+      true,
+    );
+  });
+
+  it('unregisters resets when the plugin tears down', async () => {
+    let fired = 0;
+    const { host } = createHost([
+      {
+        id: 'transient',
+        setup(context) {
+          context.onFreshRun(() => {
+            fired += 1;
+          });
+        },
+      },
+    ]);
+    await host.setup();
+    host.beginRunScope();
+    host.fireFreshRun();
+    expect(fired).toBe(1);
+    await host.teardown();
+    host.beginRunScope();
+    host.fireFreshRun();
+    expect(fired).toBe(1);
+  });
+});
+
 describe('PluginHost save data', () => {
   it('collects only defined plugin data and ignores failures', async () => {
     const { logger, errors } = recordingLogger();

@@ -231,6 +231,9 @@ export class Runtime implements RuntimeFacade {
       this.gate?.reset();
       this.ports.presenter.setModes(this.modes);
       this.currentStatus = 'running';
+      // Fresh-run resets fire before story:start; restores never fire them.
+      this.pluginHost.beginRunScope();
+      this.pluginHost.fireFreshRun();
       this.pluginHost.hooks.emit('story:start', { sceneId: scene, restore: false });
       this.pluginHost.hooks.emit('scene:enter', { sceneId: scene });
 
@@ -466,6 +469,9 @@ export class Runtime implements RuntimeFacade {
       };
       this.modes = { auto: false, skip: false };
       this.ports.presenter.setModes(this.modes);
+      // A restored run gets its own scope, but fresh-run resets stay silent:
+      // the restored state must not be clobbered by per-run reset logic.
+      this.pluginHost.beginRunScope();
 
       await this.ports.stage.apply(record.stage, { instant: true });
       await this.ports.audio.restore(record.audio);
@@ -533,6 +539,8 @@ export class Runtime implements RuntimeFacade {
         // The run loop reports its own error through runtime:error.
       }
     }
+    // The run is gone: release per-run resources (fresh-run cleanups).
+    await this.pluginHost.endRunScope();
     if (
       this.currentStatus !== 'idle' &&
       this.currentStatus !== 'error' &&

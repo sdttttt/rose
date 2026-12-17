@@ -59,6 +59,8 @@ interface PluginState {
   tasks: Set<Promise<void>>;
   /** Tokens this plugin read via `get`/`tryGet`/`watch`; enables dependents checks. */
   consumed: Set<ServiceToken<unknown>>;
+  /** Fresh-run resets registered via `PluginContext.onFreshRun`. */
+  freshRunCallbacks: Array<{ run: () => (() => void) | void }>;
 }
 
 /** Grace period before teardown stops waiting for in-flight plugin tasks. */
@@ -99,14 +101,18 @@ export class PluginHost {
     this.options.logger.error('Service watch error', error);
   });
   readonly commands = new CommandRegistryImpl();
-  readonly textTransforms: TextTransformRegistryImpl = createTextTransformRegistry();
-  readonly hooks = new HookRegistryImpl((error) => {
-    this.options.logger.error('Hook error', error);
+  readonly textTransforms: TextTransformRegistryImpl = createTextTransformRegistry((error) => {
+    this.options.logger.error('Text transform error', error);
+  });
+  readonly hooks = new HookRegistryImpl((error, event) => {
+    this.options.logger.error(`Hook error in "${event}"`, error);
   });
 
   // Kept in setup order so teardown can walk the list backwards.
   private states: PluginState[] = [];
   private setupDone = false;
+  /** Per-run cleanups returned by fresh-run resets; alive for the current run. */
+  private runScope: Array<() => void> | null = null;
 
   constructor(private readonly options: PluginHostOptions) {}
 
@@ -277,6 +283,11 @@ export class PluginHost {
         disposables.push(dispose);
         return dispose;
       },
+      cascade: (transformer) => {
+        const dispose = this.textTransforms.cascade(transformer);
+        disposables.push(dispose);
+        return dispose;
+      },
     };
 
     const state: PluginState = {
@@ -286,6 +297,7 @@ export class PluginHost {
       disposables,
       tasks,
       consumed,
+      freshRunCallbacks: [],
     };
 
     const context: PluginContext = {
@@ -321,6 +333,17 @@ export class PluginHost {
           state.context.log.error(`Plugin task failed: ${plugin.id}`, error);
         });
         return promise;
+      },
+      onFreshRun(reset) {
+        const record = { run: reset };
+        state.freshRunCallbacks.push(record);
+        const dispose = () => {
+          const callbacks = state.freshRunCallbacks;
+          const index = callbacks.indexOf(record);
+          if (index >= 0) callbacks.splice(index, 1);
+        };
+        disposables.push(dispose);
+        return dispose;
       },
     };
     state.context = context;
@@ -374,6 +397,49 @@ export class PluginHost {
     this.commands.clear();
     this.textTransforms.clear();
     this.hooks.clear();
+    this.runScope = null;
+  }
+
+  /** Opens a fresh per-run scope for cleanups returned by fresh-run resets. */
+  beginRunScope(): void {
+    this.runScope = [];
+  }
+
+  /**
+   * Fires the fresh-run resets in setup order, before `story:start`.
+   * Cleanups returned by a reset join the current run scope and are disposed
+   * when the run ends. One failing reset never blocks the others.
+   */
+  fireFreshRun(): void {
+    const scope = this.runScope;
+    if (!scope) return;
+    for (const state of this.states) {
+      for (const record of [...state.freshRunCallbacks]) {
+        try {
+          const cleanup = record.run();
+          if (cleanup) scope.push(cleanup);
+        } catch (error) {
+          this.options.logger.error(`Plugin fresh-run reset failed: ${state.plugin.id}`, error);
+        }
+      }
+    }
+  }
+
+  /**
+   * Disposes the current run's cleanups in reverse registration order.
+   * Errors are logged and skipped; the scope is empty afterwards.
+   */
+  async endRunScope(): Promise<void> {
+    const scope = this.runScope;
+    this.runScope = null;
+    if (!scope) return;
+    for (const dispose of scope.toReversed()) {
+      try {
+        await dispose();
+      } catch (error) {
+        this.options.logger.error('Run scope dispose failed', error);
+      }
+    }
   }
 
   /**

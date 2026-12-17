@@ -16,7 +16,7 @@ import type {
 export class HookRegistryImpl implements HookRegistry {
   private handlers = new Map<string, Set<HookHandler>>();
 
-  constructor(private readonly onError?: (error: unknown) => void) {}
+  constructor(private readonly onError?: (error: unknown, event: string) => void) {}
 
   on(event: string, handler: HookHandler): () => void {
     let set = this.handlers.get(event);
@@ -41,7 +41,7 @@ export class HookRegistryImpl implements HookRegistry {
       try {
         handler(payload);
       } catch (error) {
-        this.onError?.(error);
+        this.onError?.(error, event);
       }
     }
   }
@@ -60,7 +60,7 @@ export class HookRegistryImpl implements HookRegistry {
       try {
         result = handler(payload);
       } catch (error) {
-        this.onError?.(error);
+        this.onError?.(error, event);
         continue;
       }
       // Anything other than `undefined` settles the dispatch. This differs

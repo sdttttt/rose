@@ -338,3 +338,33 @@ describe('lifecycle serialization', () => {
     offStart();
   });
 });
+
+describe('fresh-run resets', () => {
+  it('fires on fresh starts but never on restores', async () => {
+    let freshCount = 0;
+    const plugin: import('@rose/plugin-sdk').Plugin = {
+      id: 'fresh-plugin',
+      setup(context) {
+        context.onFreshRun(() => {
+          freshCount += 1;
+        });
+      },
+    };
+    const harness = createTestHarness({
+      story: makeStory('fresh-resets', [{ op: 'say', text: 'one' }, { op: 'end' }]),
+      plugins: [plugin],
+    });
+    await harness.runtime.start();
+    expect(freshCount).toBe(1);
+
+    const record = harness.runtime.capture();
+    await harness.runtime.restore(record);
+    // Restores must not fire fresh-run resets.
+    expect(freshCount).toBe(1);
+
+    // A new fresh run fires again.
+    await harness.runtime.start();
+    expect(freshCount).toBe(2);
+    await harness.runtime.stop();
+  });
+});
