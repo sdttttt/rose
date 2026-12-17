@@ -99,9 +99,9 @@ CompiledStory（扁平指令、label -> pc、已解析目标、指纹）
 ### 插件
 
 - 插件通过 `createRuntime({ plugins })` 或 `createWebRuntime({ plugins })` 静态注册。
-- 内置插件：settings、audio、save、history（默认）；default-ui 位于 `presentation-dom`。setup 顺序由 `Plugin.requires` 依赖图决定（不动点调度：每轮运行依赖已就绪的插件，setup 中实际 provide 的服务即时解锁消费者；依赖始终缺失的插件跳过并警告），`order` 只是同轮内的排序提示。硬依赖用 `requires` 声明，可选能力用 `tryGet` 降级。
+- 内置插件：settings、audio、save、history（默认）；default-ui 位于 `presentation-dom`。setup 顺序由 `Plugin.requires` 依赖图决定（不动点调度：每轮运行依赖已就绪的插件，setup 中实际 provide 的服务即时解锁消费者；依赖始终缺失的插件跳过并警告），`order` 只是同轮内的排序提示。硬依赖用 `requires`（数组或 `{ required, optional }` 对象）声明——`optional` 不阻塞、只影响排序；纯可选降级用 `tryGet`/`watch`。
 - 可选调试设施：`createDebugPlugin()`（id `debug`，order 50，非默认开启）经内部 side-channel 暴露 `DebugServiceToken`（断点/单步/继续、jumpToLabel、setVar、快照订阅）；`DebugService` 契约在 `plugin-sdk`，闸门与通道是 `runtime` 内部模块。开发期面板在 `presentation-dom` 的 `./debug` 子路径、经 `@rose/web` 的 `./debug` 子路径动态加载，宿主应在 `import.meta.env.DEV` 分支中引入二者，保证生产构建不含调试代码。
-- `PluginContext` 提供 `host` 端口、按插件命名空间隔离的 `storage`、command/hook/service 注册表，以及用于统一注销的 `track()`。
+- `PluginContext` 提供 `host` 端口、按插件命名空间隔离的 `storage`、command/hook/service 注册表、`task(run)`（在飞任务 join + 取消链），以及 `track()`。registry 调用（`hooks.on`/`commands.register`/`services.provide`/`services.watch`/`textTransforms.register`）返回的 disposer **自动收集**进插件作用域、teardown 逆序 await；`track()` 只用于其他资源（可接受异步清理函数）。全仓服务令牌目录在 `@rose/plugin-sdk` 的 `src/tokens.ts`（`SERVICE_TOKEN_CATALOG`），由 `token-catalog.test.ts` 审计。
 - `collectSaveData()` / `restoreSaveData()` 负责把插件状态存入 `SaveRecordV1.pluginData`。
 - 事件目录 `RuntimeEventPayloads`（plugin-sdk）是事件名与 payload 的公开契约，由 `packages/runtime/test/event-catalog.test.ts` 固定；新增 emit 必须先入目录并同步 `docs/plugin-contract.md`。
 - 策略点：三个目录内 `policy:*` 事件（advance/skip-line/choice-filter）以 `bail` 分发，插件订阅并返回裁决（`RuntimePolicyResults`）；无订阅者 = 默认行为，skip 否决随 `pending.allowSkip` 持久化进存档。新增策略点必须入目录并同步契约文档。

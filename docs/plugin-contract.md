@@ -7,7 +7,7 @@
 - 事件目录：`RuntimeEventPayloads`（`src/events.ts`），由 `packages/runtime/test/event-catalog.test.ts` 固定；
 - 插件契约：`Plugin` / `PluginContext`（`src/plugin.ts`）；
 - 命令：`CommandRegistry` / `CommandContext`（`src/commands.ts`）；
-- 服务令牌：`createServiceToken` 与内置令牌（`src/services.ts`）。
+- 服务令牌：`createServiceToken` 与内置令牌（`src/services.ts`），令牌总目录在 `src/tokens.ts`，由 `packages/runtime/test/token-catalog.test.ts` 审计。
 
 ## 插件生命周期
 
@@ -27,8 +27,10 @@ const plugin: Plugin = {
 规则：
 
 - **setup 顺序由依赖图决定**：宿主按轮次调度——每一轮扫描剩余插件（按 `order` 升序、同 `order` 按注册顺序），凡是 `requires` 全部可用的插件就地执行；插件 setup 期间实际 `provide` 出的服务立即解锁其消费者（同一轮内排在后面的、或下一轮的）。没有任何 `requires` 时，结果与纯 `order` 升序排序完全一致。
-- `requires` 只用于**硬依赖**：所需 token 直到调度结束都无人提供（既无插件 provide、也不在宿主 `extraServices` 里）时，该插件被跳过并记录警告，runtime 继续启动；被跳过插件不产生存档数据。可选能力不要声明 `requires`，用 `services.tryGet` 优雅降级（参考 `default-ui` 对 save/settings/history 的处理）。
-- `teardown` 与 `track()` 注册的清理函数按 setup 的**逆序**执行——依赖图排序下这自动是逆拓扑序（消费者先于提供者被拆除）。
+- `requires` 支持两种形态：**数组**（全部是硬依赖）或 **`{ required, optional }` 对象**。硬依赖的 token 直到调度结束都无人提供（既无插件 provide、也不在宿主 `extraServices` 里）时，该插件被跳过并记录警告，runtime 继续启动；被跳过插件不产生存档数据。**可选依赖（`optional`）永不阻塞**：它只影响排序——可选提供者存在时本插件排在它之后启动，不存在时本插件在调度收敛后照常运行（排在最后）。同一 token 同时声明为 required 与 optional 会收到警告（按 required 处理）。
+- **副作用自动注销（effect 化）**：`hooks.on` / `commands.register` / `services.provide` / `services.watch` / `textTransforms.register` 返回的 disposer 会**自动收集**进本插件的作用域，teardown 时逆序执行——插件作者不需要（也不应该）再为这些调用包一层 `context.track()`。`track()` 保留给**其他资源**的清理（例如恢复 DOM 样式、dispose 服务对象）；track 也接受异步清理函数。
+- `teardown` 与清理函数按 setup 的**逆序**执行——依赖图排序下这自动是逆拓扑序（消费者先于提供者被拆除）。清理函数逐个 `await`（异步 disposer 串行执行），抛错记日志不影响其他清理。
+- **后台任务用 `context.task(run)`**：run 收到的 signal 在本插件的 signal 中止时（teardown/destroy）一并中止。teardown 先中止插件 signal、再**等待在飞任务**（超时 5 秒后记错误继续），然后才执行 teardown 与清理——用 `task()` 派生的异步工作不会挂死销毁流程；绕过 `task()` 的 fire-and-forget Promise 是反模式（无法被清理与 join）。
 - 每个插件有独立的 `context.signal`（teardown 时中止）和命名空间隔离的 `context.storage`（键前缀 `plugin:<id>:`）。
 - 内置插件仍保留 order 提示值：settings 10、audio 20、save 30、history 40、debug 50（可选）、default-ui 90（`presentation-dom`）；跨插件依赖一律用 `requires` 表达，`order` 只做同层微调。
 - 任何插件 `setup` 抛错都会让 runtime 进入 `error` 状态，`runtime.ready` 以 rejection 结束；duplicate id 与 apiVersion 校验在**任何 setup 之前**完成（声明错误不会留下半套已启动的插件）。
@@ -111,10 +113,10 @@ runtime 在三个交互决策点用 `bail` 征询插件意见。**没有订阅�
 交互模式的典型用途是小游戏、点击热点、QTE——一切"玩家操作后再继续"的阻塞点。共同规则：
 
 - 解释器在调用 handler 前已把 `pc` 越过该指令；
-- **handler 必须响应取消信号（红字条款）**：run loop 会 await handler 的 Promise，`stopInternal()` 又会等 run loop 结束。只 await 自有 deferred、不监听 `commandContext.signal` 的 handler 会让 `destroy()`/`stop()`/restore **永久挂起**。handler 必须在 `signal.onAbort(...)` 里清理 UI 并 resolve；实测案例见 `@rose/avg-plugins` 的 `game.quiz`；
+- **handler 必须响应取消信号（红字条款）**：run loop 会 await handler 的 Promise，`stopInternal()` 又会等 run loop 结束。只 await 自有 deferred、不监听 `commandContext.signal` 的 handler 会让 `destroy()`/`stop()`/restore **永久挂起**。handler 必须在 `signal.onAbort(...)` 里清理 UI 并 resolve；实测案例见 `@rose/avg-plugins` 的 `game.quiz`。handler 派生的后台 Promise 应一律走 **`context.task(run)`**：task 的 signal 在命令 signal 中止时一并中止（stop/restore/destroy 会先取消运行 token），等待其自身 task 的 handler 在取消链上自动结算，不会挂死 run loop；
 - handler 抛错会使整次运行失败（`runtime:error` + `start()` rejection）；
 - 未注册的命令名只产生警告，剧本继续执行；
-- `CommandContext` 提供 `signal`、`vars`（只读视图）、`setVar`、`services`、`stage`、`wait(ms)`；结果经 `setVar` 提交，先提交状态再等待；
+- `CommandContext` 提供 `signal`、`vars`（只读视图）、`setVar`、`services`、`stage`、`wait(ms)`、`task(run)`；结果经 `setVar` 提交，先提交状态再等待；
 - 存档兼容：`pending.kind: 'plugin'` 是增量；旧 runtime 读到未知 pending kind 会警告并跳过（从 pc 继续）。
 
 ## 文本变换管线
@@ -157,6 +159,10 @@ runtime 在三个交互决策点用 `bail` 征询插件意见。**没有订阅�
 | `HistoryServiceToken`  | `HistoryService`：list/clear/subscribe             |
 | `DebugServiceToken`    | `DebugService`（仅显式启用 debug 插件时可用）      |
 
+全仓令牌总目录见 `@rose/plugin-sdk` 的 `SERVICE_TOKEN_CATALOG`（`src/tokens.ts`），由 `packages/runtime/test/token-catalog.test.ts` 审计：每个 `createServiceToken` 调用点都必须入目录（新增令牌 = 加目录条目，与事件目录同一纪律）。
+
+**`services.watch(token, listener)`**：注册监听后，服务可用时（`provide` 时刻）同步收到通知；注册时服务已存在则**立即**收到当前值。监听器必须同步廉价、不得在回调内再调本 registry；监听器抛错只记日志，不影响提供方。与 `tryGet` 的区别：`tryGet` 是一次性查找（提供方排在后面就永远拿不到 `undefined` 之后的值），`watch` 解决晚绑定。`watch` 的 disposer 同样自动注销。
+
 **表现层令牌**（`@rose/presentation-dom` 导出，仅 DOM 宿主存在）：
 
 | 令牌                | 服务                                                                                                                                                                                                       |
@@ -164,7 +170,7 @@ runtime 在三个交互决策点用 `bail` 征询插件意见。**没有订阅�
 | `LayerServiceToken` | 图层栈：内置 `bg/cg/chars/text/choices/ui/transition`（`get()`），可 `create()` 自定义层；另有只读 `scene` wrapper——bg/cg/chars 与 GL canvas 所在的视觉场景层、镜头效果的作用目标（不在 `get()` 命名层内） |
 | `InputControlToken` | 临时禁用点击推进（模态框打开时）                                                                                                                                                                           |
 
-依赖其他插件服务的插件：**硬依赖**（缺了就无法工作，如 `default-ui` 对 `LayerServiceToken`）用 `requires` 声明，宿主会保证提供者先启动、缺依赖时跳过并警告；**可选能力**用 `tryGet` 并优雅降级（参考 `default-ui`），因为宿主可能 `disableBuiltins` 或在无 DOM 的核心 runtime 中运行。
+依赖其他插件服务的插件：**硬依赖**（缺了就无法工作，如 `default-ui` 对 `LayerServiceToken`）用 `requires` 声明，宿主会保证提供者先启动、缺依赖时跳过并警告；**可选但希望排在提供者之后**的能力用 `requires: { optional: [...] }`；**纯可选降级**的能力用 `tryGet` / `watch`（参考 `default-ui`），因为宿主可能 `disableBuiltins` 或在无 DOM 的核心 runtime 中运行。
 
 ## 稳定性承诺
 
