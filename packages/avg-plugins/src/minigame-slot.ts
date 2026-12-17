@@ -89,36 +89,34 @@ export function createMinigameSlotPlugin(options: MinigameSlotOptions = {}): Plu
       const handle = layers.create('avg-minigame', { zIndex: 55, interactive: true });
       context.track(() => handle.remove());
 
-      context.track(
-        context.commands.register(
-          'game.quiz',
-          (raw, commandContext) => {
-            const spec = parseSpec(raw);
-            if (!spec) {
-              context.log.warn('game.quiz: need question, into, and non-empty options');
-              return;
-            }
-            return new Promise<void>((resolve) => {
-              let cleanup: (() => void) | null = null;
-              // Teardown/stop must release the handler even without a click:
-              // the run loop awaits this promise, and a handler that ignores
-              // the cancellation signal would stall destroy forever.
-              const offAbort = commandContext.signal.onAbort(() => {
-                cleanup?.();
-                resolve();
-              });
-              cleanup = render(handle.element, spec, (id) => {
-                offAbort();
-                commandContext.setVar(spec.into, id);
-                resolve();
-              });
+      context.commands.register(
+        'game.quiz',
+        (raw, commandContext) => {
+          const spec = parseSpec(raw);
+          if (!spec) {
+            context.log.warn('game.quiz: need question, into, and non-empty options');
+            return;
+          }
+          return new Promise<void>((resolve) => {
+            let cleanup: (() => void) | null = null;
+            // Teardown/stop must release the handler even without a click:
+            // the run loop awaits this promise, and a handler that ignores
+            // the cancellation signal would stall destroy forever.
+            const offAbort = commandContext.signal.onAbort(() => {
+              cleanup?.();
+              resolve();
             });
-          },
-          {
-            summary: 'Renders a quiz and stores the picked option id into a variable.',
-            interact: true,
-          },
-        ),
+            cleanup = render(handle.element, spec, (id) => {
+              offAbort();
+              commandContext.setVar(spec.into, id);
+              resolve();
+            });
+          });
+        },
+        {
+          summary: 'Renders a quiz and stores the picked option id into a variable.',
+          interact: true,
+        },
       );
     },
   };

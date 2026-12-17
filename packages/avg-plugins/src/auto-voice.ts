@@ -59,14 +59,12 @@ export function createAutoVoicePlugin(options: AutoVoiceOptions = {}): Plugin {
     id: 'avg.auto-voice',
     order: 62,
     setup(context) {
-      context.track(context.textTransforms.register(transformer));
-      context.track(
-        context.hooks.on('story:start', (payload) => {
-          // Fresh runs restart per-speaker counters; restores keep them so
-          // the next new line continues after the restored history.
-          if (!payload.restore) counters.clear();
-        }),
-      );
+      context.textTransforms.register(transformer);
+      context.hooks.on('story:start', (payload) => {
+        // Fresh runs restart per-speaker counters; restores keep them so
+        // the next new line continues after the restored history.
+        if (!payload.restore) counters.clear();
+      });
     },
   };
 }

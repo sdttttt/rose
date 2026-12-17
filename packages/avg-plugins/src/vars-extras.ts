@@ -88,95 +88,87 @@ export function createVarsExtrasPlugin(options: VarsExtrasOptions = {}): Plugin 
     id: 'avg.vars-extras',
     order: 60,
     setup(context) {
-      context.track(
-        context.commands.register(
-          'vars.random',
-          (raw, commandContext) => {
-            const args = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<
-              string,
-              JsonValue
-            >;
-            const min = readNumber(args, 'min') ?? 0;
-            const max = readNumber(args, 'max') ?? 1;
-            const into = readName(args, 'into');
-            if (!into) {
-              context.log.warn('vars.random: missing "into" variable name');
-              return;
-            }
-            // Draw once, store immediately: save/restore replays the stored
-            // value instead of re-rolling.
-            const low = Math.min(min, max);
-            const high = Math.max(min, max);
-            const roll = Math.floor(random() * (high - low + 1)) + low;
-            commandContext.setVar(into, roll);
-          },
-          metadataFor('vars.random'),
-        ),
+      context.commands.register(
+        'vars.random',
+        (raw, commandContext) => {
+          const args = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<
+            string,
+            JsonValue
+          >;
+          const min = readNumber(args, 'min') ?? 0;
+          const max = readNumber(args, 'max') ?? 1;
+          const into = readName(args, 'into');
+          if (!into) {
+            context.log.warn('vars.random: missing "into" variable name');
+            return;
+          }
+          // Draw once, store immediately: save/restore replays the stored
+          // value instead of re-rolling.
+          const low = Math.min(min, max);
+          const high = Math.max(min, max);
+          const roll = Math.floor(random() * (high - low + 1)) + low;
+          commandContext.setVar(into, roll);
+        },
+        metadataFor('vars.random'),
       );
 
-      context.track(
-        context.commands.register(
-          'vars.add',
-          (raw, commandContext) => {
-            const args = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<
-              string,
-              JsonValue
-            >;
-            const name = readName(args, 'name');
-            const amount = readNumber(args, 'amount') ?? 0;
-            if (!name) {
-              context.log.warn('vars.add: missing "name"');
-              return;
-            }
-            const current = commandContext.vars[name];
-            // Missing or non-numeric bases start from 0 so authors do not
-            // need to pre-declare counters.
-            const base = typeof current === 'number' && Number.isFinite(current) ? current : 0;
-            const sum = base + amount;
-            commandContext.setVar(name, Number.isFinite(sum) ? sum : 0);
-          },
-          metadataFor('vars.add'),
-        ),
+      context.commands.register(
+        'vars.add',
+        (raw, commandContext) => {
+          const args = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<
+            string,
+            JsonValue
+          >;
+          const name = readName(args, 'name');
+          const amount = readNumber(args, 'amount') ?? 0;
+          if (!name) {
+            context.log.warn('vars.add: missing "name"');
+            return;
+          }
+          const current = commandContext.vars[name];
+          // Missing or non-numeric bases start from 0 so authors do not
+          // need to pre-declare counters.
+          const base = typeof current === 'number' && Number.isFinite(current) ? current : 0;
+          const sum = base + amount;
+          commandContext.setVar(name, Number.isFinite(sum) ? sum : 0);
+        },
+        metadataFor('vars.add'),
       );
 
-      context.track(
-        context.commands.register(
-          'vars.toggle',
-          (raw, commandContext) => {
-            const args = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<
-              string,
-              JsonValue
-            >;
-            const name = readName(args, 'name');
-            if (!name) {
-              context.log.warn('vars.toggle: missing "name"');
-              return;
-            }
-            commandContext.setVar(name, !commandContext.vars[name]);
-          },
-          metadataFor('vars.toggle'),
-        ),
+      context.commands.register(
+        'vars.toggle',
+        (raw, commandContext) => {
+          const args = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<
+            string,
+            JsonValue
+          >;
+          const name = readName(args, 'name');
+          if (!name) {
+            context.log.warn('vars.toggle: missing "name"');
+            return;
+          }
+          commandContext.setVar(name, !commandContext.vars[name]);
+        },
+        metadataFor('vars.toggle'),
       );
 
-      context.track(
-        context.commands.register(
-          'vars.copy',
-          (raw, commandContext) => {
-            const args = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<
-              string,
-              JsonValue
-            >;
-            const from = readName(args, 'from');
-            const to = readName(args, 'to');
-            if (!from || !to) {
-              context.log.warn('vars.copy: need "from" and "to"');
-              return;
-            }
-            const value = commandContext.vars[from];
-            commandContext.setVar(to, value === undefined ? null : value);
-          },
-          metadataFor('vars.copy'),
-        ),
+      context.commands.register(
+        'vars.copy',
+        (raw, commandContext) => {
+          const args = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<
+            string,
+            JsonValue
+          >;
+          const from = readName(args, 'from');
+          const to = readName(args, 'to');
+          if (!from || !to) {
+            context.log.warn('vars.copy: need "from" and "to"');
+            return;
+          }
+          const value = commandContext.vars[from];
+          commandContext.setVar(to, value === undefined ? null : value);
+        },
+        metadataFor('vars.copy'),
       );
     },
   };

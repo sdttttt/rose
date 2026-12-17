@@ -318,92 +318,84 @@ export function createCameraPlugin(options: CameraOptions = {}): Plugin {
         );
       }
 
-      context.track(
-        context.commands.register(
-          'camera.shake',
-          async (raw, commandContext) => {
-            const args = asArgs(raw);
-            const intensity = readNumber(args, 'intensity') ?? defaultIntensity;
-            replaceActive();
-            // Shake offsets around the current framing: zoom and pan survive
-            // it, and settling never resets them.
-            const base = { ...state };
-            await runTween(
-              commandContext.signal,
-              readNumber(args, 'durationMs') ?? defaultDuration,
-              linear,
-              (progress) => {
-                // Linear decay envelope, random direction each tick.
-                const decay = 1 - progress;
-                return {
-                  scale: base.scale,
-                  x: base.x + (Math.random() * 2 - 1) * intensity * decay,
-                  y: base.y + (Math.random() * 2 - 1) * intensity * decay,
-                };
-              },
-              () => commit({ ...base }),
-              () => commit({ ...base }),
-            );
-          },
-          CAMERA_COMMAND_METADATA['camera.shake'],
-        ),
+      context.commands.register(
+        'camera.shake',
+        async (raw, commandContext) => {
+          const args = asArgs(raw);
+          const intensity = readNumber(args, 'intensity') ?? defaultIntensity;
+          replaceActive();
+          // Shake offsets around the current framing: zoom and pan survive
+          // it, and settling never resets them.
+          const base = { ...state };
+          await runTween(
+            commandContext.signal,
+            readNumber(args, 'durationMs') ?? defaultDuration,
+            linear,
+            (progress) => {
+              // Linear decay envelope, random direction each tick.
+              const decay = 1 - progress;
+              return {
+                scale: base.scale,
+                x: base.x + (Math.random() * 2 - 1) * intensity * decay,
+                y: base.y + (Math.random() * 2 - 1) * intensity * decay,
+              };
+            },
+            () => commit({ ...base }),
+            () => commit({ ...base }),
+          );
+        },
+        CAMERA_COMMAND_METADATA['camera.shake'],
       );
 
-      context.track(
-        context.commands.register(
-          'camera.zoom',
-          async (raw, commandContext) => {
-            const args = asArgs(raw);
-            const scale = readNumber(args, 'scale') ?? 1.15;
-            const focusX = readNumber(args, 'x');
-            const focusY = readNumber(args, 'y');
-            await tweenTo(
-              commandContext.signal,
-              readNumber(args, 'durationMs') ?? defaultDuration,
-              () => {
-                if (focusX === undefined && focusY === undefined) {
-                  return { scale, x: state.x, y: state.y };
-                }
-                // Focus semantics: x/y (design px relative to the stage
-                // centre) end up centred after the zoom. With the transform
-                // origin at the centre a point r maps to r*scale + t, so
-                // centring r means t = -r*scale.
-                const fx = focusX ?? 0;
-                const fy = focusY ?? 0;
-                return { scale, x: -fx * scale, y: -fy * scale };
-              },
-            );
-          },
-          CAMERA_COMMAND_METADATA['camera.zoom'],
-        ),
+      context.commands.register(
+        'camera.zoom',
+        async (raw, commandContext) => {
+          const args = asArgs(raw);
+          const scale = readNumber(args, 'scale') ?? 1.15;
+          const focusX = readNumber(args, 'x');
+          const focusY = readNumber(args, 'y');
+          await tweenTo(
+            commandContext.signal,
+            readNumber(args, 'durationMs') ?? defaultDuration,
+            () => {
+              if (focusX === undefined && focusY === undefined) {
+                return { scale, x: state.x, y: state.y };
+              }
+              // Focus semantics: x/y (design px relative to the stage
+              // centre) end up centred after the zoom. With the transform
+              // origin at the centre a point r maps to r*scale + t, so
+              // centring r means t = -r*scale.
+              const fx = focusX ?? 0;
+              const fy = focusY ?? 0;
+              return { scale, x: -fx * scale, y: -fy * scale };
+            },
+          );
+        },
+        CAMERA_COMMAND_METADATA['camera.zoom'],
       );
 
-      context.track(
-        context.commands.register(
-          'camera.pan',
-          async (raw, commandContext) => {
-            const args = asArgs(raw);
-            const dx = readNumber(args, 'dx') ?? 0;
-            const dy = readNumber(args, 'dy') ?? 0;
-            await tweenTo(
-              commandContext.signal,
-              readNumber(args, 'durationMs') ?? defaultDuration,
-              () => ({ scale: state.scale, x: state.x + dx, y: state.y + dy }),
-            );
-          },
-          CAMERA_COMMAND_METADATA['camera.pan'],
-        ),
+      context.commands.register(
+        'camera.pan',
+        async (raw, commandContext) => {
+          const args = asArgs(raw);
+          const dx = readNumber(args, 'dx') ?? 0;
+          const dy = readNumber(args, 'dy') ?? 0;
+          await tweenTo(
+            commandContext.signal,
+            readNumber(args, 'durationMs') ?? defaultDuration,
+            () => ({ scale: state.scale, x: state.x + dx, y: state.y + dy }),
+          );
+        },
+        CAMERA_COMMAND_METADATA['camera.pan'],
       );
 
-      context.track(
-        context.commands.register(
-          'camera.reset',
-          async (raw, commandContext) => {
-            const durationMs = readNumber(asArgs(raw), 'durationMs') ?? defaultDuration;
-            await tweenTo(commandContext.signal, durationMs, () => ({ ...IDENTITY }));
-          },
-          CAMERA_COMMAND_METADATA['camera.reset'],
-        ),
+      context.commands.register(
+        'camera.reset',
+        async (raw, commandContext) => {
+          const durationMs = readNumber(asArgs(raw), 'durationMs') ?? defaultDuration;
+          await tweenTo(commandContext.signal, durationMs, () => ({ ...IDENTITY }));
+        },
+        CAMERA_COMMAND_METADATA['camera.reset'],
       );
 
       // A fresh run snaps back to identity; on a restore the framework

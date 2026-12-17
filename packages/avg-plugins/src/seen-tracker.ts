@@ -76,7 +76,7 @@ export function createSeenTrackerPlugin(options: SeenTrackerOptions = {}): Plugi
     order: 61,
     setup(context) {
       const wire = (say: (payload: { speaker?: string; text: string }) => void): void => {
-        context.track(context.hooks.on('say:show', (payload) => say(payload)));
+        context.hooks.on('say:show', (payload) => say(payload));
       };
 
       // Record seen lines and choices; keys are stable across sessions.
@@ -84,18 +84,14 @@ export function createSeenTrackerPlugin(options: SeenTrackerOptions = {}): Plugi
         const key = lineKey(payload.speaker, payload.text);
         if (!state.lines.includes(key)) state.lines.push(key);
       });
-      context.track(
-        context.hooks.on('choice:select', (payload) => {
-          if (!state.choices.includes(payload.id)) state.choices.push(payload.id);
-        }),
-      );
+      context.hooks.on('choice:select', (payload) => {
+        if (!state.choices.includes(payload.id)) state.choices.push(payload.id);
+      });
 
       // Skip-read: spare unseen lines from fast-forwarding.
       if (options.skipUnread) {
-        context.track(
-          context.hooks.on('policy:skip-line', (payload) =>
-            state.lines.includes(lineKey(payload.speaker, payload.text)) ? undefined : false,
-          ),
+        context.hooks.on('policy:skip-line', (payload) =>
+          state.lines.includes(lineKey(payload.speaker, payload.text)) ? undefined : false,
         );
       }
 
@@ -110,7 +106,7 @@ export function createSeenTrackerPlugin(options: SeenTrackerOptions = {}): Plugi
           return { lines: state.lines.length, choices: state.choices.length };
         },
       };
-      context.track(context.services.provide(SeenServiceToken, service));
+      context.services.provide(SeenServiceToken, service);
     },
 
     collectSaveData(): JsonValue {

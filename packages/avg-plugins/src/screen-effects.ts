@@ -111,71 +111,65 @@ export function createScreenEffectsPlugin(options: ScreenEffectsOptions = {}): P
         paint(parsed);
       };
 
-      context.track(
-        context.commands.register('fx.flash', async (raw, commandContext) => {
-          const args = asArgs(raw);
-          const color = readString(args, 'color') ?? flashColor;
-          const durationMs = readNumber(args, 'durationMs') ?? defaultDuration;
-          const base = { ...tint };
-          paint({ color, opacity: 1 });
-          await animate(
-            {
-              durationMs,
-              clock: context.host.clock,
-              easing: easeOutCubic,
-              token: commandContext.signal,
-            },
-            (progress) => {
-              fxLayer.style.opacity = String(1 - progress);
-            },
-          );
-          // A flash is transient: put the persistent wash back underneath.
-          paint(base);
-        }),
-      );
+      context.commands.register('fx.flash', async (raw, commandContext) => {
+        const args = asArgs(raw);
+        const color = readString(args, 'color') ?? flashColor;
+        const durationMs = readNumber(args, 'durationMs') ?? defaultDuration;
+        const base = { ...tint };
+        paint({ color, opacity: 1 });
+        await animate(
+          {
+            durationMs,
+            clock: context.host.clock,
+            easing: easeOutCubic,
+            token: commandContext.signal,
+          },
+          (progress) => {
+            fxLayer.style.opacity = String(1 - progress);
+          },
+        );
+        // A flash is transient: put the persistent wash back underneath.
+        paint(base);
+      });
 
-      context.track(
-        context.commands.register('fx.tint', async (raw, commandContext) => {
-          const args = asArgs(raw);
-          const color = readString(args, 'color') ?? '#000000';
-          const target = readNumber(args, 'opacity') ?? tintOpacity;
-          const durationMs = readNumber(args, 'durationMs') ?? defaultDuration;
-          const from = tint.opacity;
-          fxLayer.style.background = color;
-          await animate(
-            {
-              durationMs,
-              clock: context.host.clock,
-              easing: easeOutCubic,
-              token: commandContext.signal,
-            },
-            (progress) => {
-              fxLayer.style.opacity = String(from + (target - from) * progress);
-            },
-          );
-          paint({ color, opacity: target });
-        }),
-      );
+      context.commands.register('fx.tint', async (raw, commandContext) => {
+        const args = asArgs(raw);
+        const color = readString(args, 'color') ?? '#000000';
+        const target = readNumber(args, 'opacity') ?? tintOpacity;
+        const durationMs = readNumber(args, 'durationMs') ?? defaultDuration;
+        const from = tint.opacity;
+        fxLayer.style.background = color;
+        await animate(
+          {
+            durationMs,
+            clock: context.host.clock,
+            easing: easeOutCubic,
+            token: commandContext.signal,
+          },
+          (progress) => {
+            fxLayer.style.opacity = String(from + (target - from) * progress);
+          },
+        );
+        paint({ color, opacity: target });
+      });
 
-      context.track(
-        context.commands.register('fx.clear', async (raw, commandContext) => {
-          const args = asArgs(raw);
-          const durationMs = readNumber(args, 'durationMs') ?? defaultDuration;
-          const from = tint.opacity;
-          await animate(
-            {
-              durationMs,
-              clock: context.host.clock,
-              easing: easeOutCubic,
-              token: commandContext.signal,
-            },
-            (progress) => {
-              fxLayer.style.opacity = String(from * (1 - progress));
-            },
-          );
-          paint({ ...CLEAR_TINT });
-        }),
-      );
+      context.commands.register('fx.clear', async (raw, commandContext) => {
+        const args = asArgs(raw);
+        const durationMs = readNumber(args, 'durationMs') ?? defaultDuration;
+        const from = tint.opacity;
+        await animate(
+          {
+            durationMs,
+            clock: context.host.clock,
+            easing: easeOutCubic,
+            token: commandContext.signal,
+          },
+          (progress) => {
+            fxLayer.style.opacity = String(from * (1 - progress));
+          },
+        );
+        paint({ ...CLEAR_TINT });
+      });
 
       // A fresh run clears the layer; on a restore the framework applies the
       // saved wash through applyStageState instead.

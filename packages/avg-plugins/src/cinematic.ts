@@ -46,30 +46,22 @@ export function createCinematicPlugin(options: CinematicOptions = {}): Plugin {
       layers = context.services.get(LayerServiceToken);
       const input = context.services.tryGet(InputControlToken);
 
-      context.track(
-        context.hooks.on('scene:enter', (payload) => {
-          setUi(!decide(payload.sceneId));
-        }),
-      );
-      context.track(
-        context.hooks.on('scene:exit', () => {
-          // Leaving a cinematic scene restores chrome; entering the next
-          // scene re-evaluates immediately after.
-          setUi(true);
-        }),
-      );
+      context.hooks.on('scene:enter', (payload) => {
+        setUi(!decide(payload.sceneId));
+      });
+      context.hooks.on('scene:exit', () => {
+        // Leaving a cinematic scene restores chrome; entering the next
+        // scene re-evaluates immediately after.
+        setUi(true);
+      });
       context.track(() => setUi(true));
 
-      context.track(
-        context.commands.register('input.disable', () => {
-          input?.setEnabled(false);
-        }),
-      );
-      context.track(
-        context.commands.register('input.enable', () => {
-          input?.setEnabled(true);
-        }),
-      );
+      context.commands.register('input.disable', () => {
+        input?.setEnabled(false);
+      });
+      context.commands.register('input.enable', () => {
+        input?.setEnabled(true);
+      });
     },
   };
 }
