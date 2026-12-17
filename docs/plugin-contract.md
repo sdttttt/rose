@@ -31,6 +31,7 @@ const plugin: Plugin = {
 - **副作用自动注销（effect 化）**：`hooks.on` / `commands.register` / `services.provide` / `services.watch` / `textTransforms.register` 返回的 disposer 会**自动收集**进本插件的作用域，teardown 时逆序执行——插件作者不需要（也不应该）再为这些调用包一层 `context.track()`。`track()` 保留给**其他资源**的清理（例如恢复 DOM 样式、dispose 服务对象）；track 也接受异步清理函数。
 - `teardown` 与清理函数按 setup 的**逆序**执行——依赖图排序下这自动是逆拓扑序（消费者先于提供者被拆除）。清理函数逐个 `await`（异步 disposer 串行执行），抛错记日志不影响其他清理。
 - **后台任务用 `context.task(run)`**：run 收到的 signal 在本插件的 signal 中止时（teardown/destroy）一并中止。teardown 先中止插件 signal、再**等待在飞任务**（超时 5 秒后记错误继续），然后才执行 teardown 与清理——用 `task()` 派生的异步工作不会挂死销毁流程；绕过 `task()` 的 fire-and-forget Promise 是反模式（无法被清理与 join）。
+- **新开一局的复位用 `context.onFreshRun(reset)`**：reset 在**新开局**（`story:start` 且 `restore: false`）时同步触发——时机在 `story:start` 事件之前——**restore 永不触发**，因此不需要再写 `if (!payload.restore)` 门控。reset 返回的清理函数挂进**当次运行的作用域**，运行结束（stop / 下一次 start / restore / destroy）时逆序 dispose。onFreshRun 的注册本身随插件 teardown 自动注销。
 - 每个插件有独立的 `context.signal`（teardown 时中止）和命名空间隔离的 `context.storage`（键前缀 `plugin:<id>:`）。
 - 内置插件仍保留 order 提示值：settings 10、audio 20、save 30、history 40、debug 50（可选）、default-ui 90（`presentation-dom`）；跨插件依赖一律用 `requires` 表达，`order` 只做同层微调。
 - 任何插件 `setup` 抛错都会让 runtime 进入 `error` 状态，`runtime.ready` 以 rejection 结束；duplicate id 与 apiVersion 校验在**任何 setup 之前**完成（声明错误不会留下半套已启动的插件）。
@@ -121,12 +122,16 @@ runtime 在三个交互决策点用 `bail` 征询插件意见。**没有订阅�
 
 ## 文本变换管线
 
-插件通过 `context.textTransforms.register(transformer)` 在台词进入 Presenter / 历史 / 存档**之前**改写 `DialogueLine`。按注册顺序依次应用；典型用途是 `{var}` 插值、翻译查找、注音、敏感词过滤。
+插件通过 `context.textTransforms` 在台词进入 Presenter / 历史 / 存档**之前**改写 `DialogueLine`。典型用途是 `{var}` 插值、翻译查找、注音、敏感词过滤。两种形态：
+
+- **`register(transformer)`（经典追加式）**：每个 transformer 收到"到目前为止的行"并返回新行，按注册顺序依次应用。
+- **`cascade(transformer)`（洋葱式）**：transformer 通过 `next(line)` 包住**剩余管线**——可以在后续变换之前和之后各改一次，也可以不调 `next` 短路掉其后所有 transformer（例如"原文台词跳过全部变换"）。第一个注册的 cascade 是最外层；`register` 是 cascade 的糖（变换结果合法则交给 `next`）。
 
 规则：
 
 - transformer 必须同步且廉价（它在解释器指令内运行），重活应放进插件命令；
-- 返回非对象或 `text` 非字符串的结果会被忽略（保持输入行）；抛错只跳过该 transformer，不中断运行；
+- 抛错只跳过该 transformer（后续 transformer 继续处理其输入行），错误经 host logger 以事件上下文记录，不中断运行；
+- 返回非对象或 `text` 非字符串的结果会被忽略（保持输入行继续走管线）；跳过 `next()` 不算错误——短路是有意的表达力；
 - 上下文提供 `sceneId`、`pc` 与只读 `vars`；
 - `say:show` 事件、历史记录与存档中的文本都是变换后的文本。
 
@@ -140,7 +145,7 @@ runtime 在三个交互决策点用 `bail` 征询插件意见。**没有订阅�
 规则：
 
 - 切片必须是纯 JSON；按 setup 顺序逐插件应用，抛错只记日志并继续，未知 id 忽略；
-- **`story:start` 复位处理器必须按 `payload.restore` 门控**（`if (!payload.restore) reset()`）：restore 也会发射 `story:start`，无条件复位会把你刚恢复出来的切片打回去（参考 history/camera 的写法）；
+- **新开一局的复位用 `context.onFreshRun(reset)`**（restore 永不触发，无需门控）：restore 也会发射 `story:start`，若仍用 `hooks.on('story:start')` 写复位，必须按 `payload.restore` 门控（`if (!payload.restore) reset()`），否则无条件复位会把你刚恢复出来的切片打回去；
 - 视觉状态要用 JS 侧单一事实源（参考 camera 的 `commit()` 模式），不要从 DOM 样式反解析；
 - 瞬态动画（闪光、震屏）不属于切片，只持久化"停机时依然成立"的状态。
 
