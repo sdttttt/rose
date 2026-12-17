@@ -54,7 +54,7 @@ apps/demo
 apps/desktop（Tauri 2 桌面壳，无 @rose 依赖；打包 demo 构建产物或任意 rose build 输出）
 ```
 
-- `plugin-sdk`：宿主无关的契约层，包含端口、Plugin/Service/Command/Hook 类型、事件目录、存档快照类型与 WASM 桥。
+- `plugin-sdk`：宿主无关的契约层，包含端口、Plugin/Service/Command/Hook 类型、事件目录、存档快照类型、mini schema（`schema.ts`，零依赖边界校验器：命令 args 编译期校验与 pluginData restore 的 fail-open 门）与 WASM 桥。
 - `runtime`：无宿主核心，包含编译器、扁平 IR、解释器、插件内核，以及内置的 settings/audio/save/history 插件。
 - `presentation-core`：零 DOM 实现的表现层共享件——tween 补间、固定设计坐标 layout 数学、LayerStack 图层容器（纯 appendChild + zIndex，无 CSS）、StageFactoryDeps。供 presentation-dom 与 presentation-gl 共用，保证 gl 不依赖 dom 的实现。
 - `presentation-dom`：唯一负责 DOM 渲染的包，包含舞台、Presenter、输入、默认 UI、主题与 CSS。re-export presentation-core 的共享符号以兼容旧 import。

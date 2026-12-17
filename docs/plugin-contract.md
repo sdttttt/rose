@@ -7,7 +7,8 @@
 - 事件目录：`RuntimeEventPayloads`（`src/events.ts`），由 `packages/runtime/test/event-catalog.test.ts` 固定；
 - 插件契约：`Plugin` / `PluginContext`（`src/plugin.ts`）；
 - 命令：`CommandRegistry` / `CommandContext`（`src/commands.ts`）；
-- 服务令牌：`createServiceToken` 与内置令牌（`src/services.ts`），令牌总目录在 `src/tokens.ts`，由 `packages/runtime/test/token-catalog.test.ts` 审计。
+- 服务令牌：`createServiceToken` 与内置令牌（`src/services.ts`），令牌总目录在 `src/tokens.ts`，由 `packages/runtime/test/token-catalog.test.ts` 审计；
+- mini schema：`schema` 构建器与 `InferSchema`（`src/schema.ts`），零依赖的边界校验器。
 
 ## 插件生命周期
 
@@ -35,7 +36,7 @@ const plugin: Plugin = {
 - 每个插件有独立的 `context.signal`（teardown 时中止）和命名空间隔离的 `context.storage`（键前缀 `plugin:<id>:`）。
 - 内置插件仍保留 order 提示值：settings 10、audio 20、save 30、history 40、debug 50（可选）、default-ui 90（`presentation-dom`）；跨插件依赖一律用 `requires` 表达，`order` 只做同层微调。
 - 任何插件 `setup` 抛错都会让 runtime 进入 `error` 状态，`runtime.ready` 以 rejection 结束；duplicate id 与 apiVersion 校验在**任何 setup 之前**完成（声明错误不会留下半套已启动的插件）。
-- `collectSaveData` / `restoreSaveData` 抛错只记日志，不会影响存档流程；但 pluginData 内容必须可 JSON 序列化，并**自带版本号字段**（例如 `{ v: 1, ... }`），runtime 不做 per-plugin 版本迁移。
+- `collectSaveData` / `restoreSaveData` 抛错只记日志，不会影响存档流程；但 pluginData 内容必须可 JSON 序列化，并**自带版本号字段**（例如 `{ v: 1, ... }`），runtime 不做 per-plugin 版本迁移。声明可选的 `saveDataSchema`（mini schema）后，restore 前会先做 **fail-open 校验**：schema 不匹配的存档只记日志并跳过该插件的 restore，绝不会把旧形状喂给插件；需要跨版本前向兼容的对象记得声明 `{ allowUnknownFields: true }`。
 
 ## 事件目录
 
@@ -101,7 +102,7 @@ runtime 在三个交互决策点用 `bail` 征询插件意见。**没有订阅�
 
 插件通过 `context.commands.register(name, handler, metadata?)` 提供剧本可用的指令。剧本侧写 `{ op: 'command', name, args }`，编译期需要 `compileStory(source, { customCommands: [name] })`（或 `allowUnknownCommands`）。内置的 `audio.*` 指令走同一通道。
 
-**编译期参数校验**：`register` 的第三个参数 `CommandMetadata` 可携带 `validateArgs(args, report)` 与 `summary`。编译器（`compileStory` / `checkStory` / `rose check`）接受 `commandMetadata: Record<string, CommandMetadata>` 选项（通常从 `commands.getMetadata(name)` 取自已注册插件）；`validateArgs` 报告的每条问题都会成为 `E_COMMAND_ARGS` 诊断，`path` 精确到 `args` 内部字段。
+**编译期参数校验**：`register` 的第三个参数 `CommandMetadata` 可携带 `schema`（推荐，声明式）或 `validateArgs(args, report)`（命令式；两者可并存）。`schema` 用 `@rose/plugin-sdk` 的 mini schema 构建器描述 args 形状——未知字段默认是问题（拼写错误在编译期暴露），每条 issue 成为 `E_COMMAND_ARGS` 诊断，`path` 精确到 `args` 内部字段。编译器（`compileStory` / `checkStory` / `rose check`）接受 `commandMetadata: Record<string, CommandMetadata>` 选项（通常从 `commands.getMetadata(name)` 取自已注册插件）。
 
 ### 两种执行模式
 
