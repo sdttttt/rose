@@ -169,6 +169,17 @@ export interface PluginContext {
    * anti-pattern — it cannot be cleaned up or joined.
    */
   task<T>(run: (signal: CancellationToken) => T | Promise<T>): Promise<T>;
+  /**
+   * Registers a fresh-run reset. The callback fires synchronously when a run
+   * starts with `restore: false` (before `story:start` is emitted) and never
+   * on restore — this is the structural replacement for
+   * `hooks.on('story:start', (p) => { if (!p.restore) reset(); })`.
+   * Returning a function registers per-run cleanup: the host disposes the
+   * cleanups (in reverse registration order) when the run ends — on stop,
+   * on the next start/restore, and on destroy. The registration itself is
+   * auto-collected on plugin teardown.
+   */
+  onFreshRun(reset: () => (() => void) | void): () => void;
 }
 
 /** Split dependency declaration for `Plugin.requires`. */
