@@ -6,6 +6,7 @@
  */
 
 export * from './json';
+export * from './schema';
 export * from './state';
 export * from './ports';
 export * from './events';

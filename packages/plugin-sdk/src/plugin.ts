@@ -9,6 +9,7 @@
  */
 
 import type { JsonValue } from './json';
+import type { Schema } from './schema';
 import type { SaveRecordV1 } from './state';
 import type {
   RuntimeEventName,
@@ -267,6 +268,15 @@ export interface Plugin {
   /** Returns JSON data stored under this plugin id in save records. */
   collectSaveData?(): JsonValue | undefined;
   restoreSaveData?(data: JsonValue): void;
+  /**
+   * Optional schema for this plugin's save data (the `collectSaveData`
+   * shape). Checked fail-open on restore: schema issues are logged and this
+   * plugin's `restoreSaveData` is skipped, so an incompatible save can never
+   * feed a stale shape into the plugin. Declare objects with
+   * `{ allowUnknownFields: true }` so saves written by newer versions stay
+   * loadable.
+   */
+  saveDataSchema?: Schema<unknown>;
   /**
    * Semantic visual state this plugin wants preserved across saves (for
    * example a camera framing or an active tint). Must be JSON; it lands in

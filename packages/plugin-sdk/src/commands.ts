@@ -8,6 +8,7 @@
  */
 
 import type { JsonValue } from './json';
+import type { Schema } from './schema';
 import type { CancellationToken, StagePort } from './ports';
 import type { ServiceRegistry } from './services';
 
@@ -42,9 +43,16 @@ export interface CommandMetadata {
   /**
    * Validates one command's `args`. Report problems through the supplied
    * callback; each report becomes a compiler diagnostic. `path` locates the
-   * problem inside the args object (for example `['amount']`).
+   * problem inside the args object (for example `['amount']`). Runs
+   * together with `schema` when both are declared.
    */
   validateArgs?(args: JsonValue, report: CommandArgReport): void;
+  /**
+   * Declarative alternative to `validateArgs`: every schema issue becomes a
+   * compile-time `E_COMMAND_ARGS` diagnostic with the issue's path. Unknown
+   * fields are issues by default so author typos surface at build time.
+   */
+  schema?: Schema<unknown>;
   /** Optional human-readable summary used by tooling. */
   summary?: string;
   /**
