@@ -63,8 +63,11 @@ export class HookRegistryImpl implements HookRegistry {
         this.onError?.(error);
         continue;
       }
-      // Anything other than `undefined` settles the dispatch. Note this
-      // deliberately differs from cordis, where `null` and `false` also bail.
+      // Anything other than `undefined` settles the dispatch. This differs
+      // from cordis on purpose: there, `undefined`/`null` mean "no opinion"
+      // (v3 `isBailed` also treats `false` that way; v4 treats only nullish
+      // values that way, so `false` settles). Here only `undefined` does,
+      // because policy verdicts need `false` to mean "vetoed".
       if (result !== undefined) return result;
     }
     return undefined;
