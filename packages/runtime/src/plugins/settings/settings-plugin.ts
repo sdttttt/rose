@@ -19,7 +19,9 @@ export function createSettingsPlugin(): Plugin {
         context.hooks,
         (error) => context.log.error('Settings error', error),
       );
-      context.track(context.services.provide(SettingsServiceToken, service));
+      // Service registrations are collected automatically; the service's own
+      // disposal still needs an explicit track.
+      context.services.provide(SettingsServiceToken, service);
       context.track(() => service.dispose());
       await service.load();
     },

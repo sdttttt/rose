@@ -83,24 +83,20 @@ export function createHistoryPlugin(): Plugin {
     setup(context) {
       service = new HistoryServiceImpl(context.host.clock);
       const history = service;
-      context.track(context.services.provide(HistoryServiceToken, history));
-      context.track(
-        context.hooks.on('say:show', (payload) => {
-          const line = payload as { speaker?: unknown; text?: unknown; at?: unknown };
-          if (typeof line.text !== 'string') return;
-          history.add({
-            text: line.text,
-            ...(typeof line.speaker === 'string' ? { speaker: line.speaker } : {}),
-            at: typeof line.at === 'number' ? line.at : context.host.clock.now(),
-          });
-        }),
-      );
-      context.track(
-        context.hooks.on('story:start', (payload) => {
-          const start = payload as { restore?: unknown } | undefined;
-          if (!start?.restore) history.clear();
-        }),
-      );
+      context.services.provide(HistoryServiceToken, history);
+      context.hooks.on('say:show', (payload) => {
+        const line = payload as { speaker?: unknown; text?: unknown; at?: unknown };
+        if (typeof line.text !== 'string') return;
+        history.add({
+          text: line.text,
+          ...(typeof line.speaker === 'string' ? { speaker: line.speaker } : {}),
+          at: typeof line.at === 'number' ? line.at : context.host.clock.now(),
+        });
+      });
+      context.hooks.on('story:start', (payload) => {
+        const start = payload as { restore?: unknown } | undefined;
+        if (!start?.restore) history.clear();
+      });
     },
     collectSaveData() {
       return service?.capture();

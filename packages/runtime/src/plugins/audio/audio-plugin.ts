@@ -5,7 +5,13 @@
  * volumes in sync with the settings plugin.
  */
 
-import type { AudioBackend, GameSettings, JsonValue, Plugin } from '@rose/plugin-sdk';
+import type {
+  AudioBackend,
+  GameSettings,
+  JsonValue,
+  Plugin,
+  SettingsService,
+} from '@rose/plugin-sdk';
 import { SettingsServiceToken } from '@rose/plugin-sdk';
 
 function readArgs(value: unknown): Record<string, unknown> {
@@ -30,7 +36,6 @@ export function createAudioPlugin(): Plugin {
       const audio = context.host.audio;
       backend = audio;
 
-      const settings = context.services.tryGet(SettingsServiceToken);
       const applySettings = (value: GameSettings): void => {
         // The backend does its own clamping; settings are already sanitized.
         audio.setMuted(value.muted);
@@ -40,85 +45,79 @@ export function createAudioPlugin(): Plugin {
         audio.setBusVolume('voice', value.voiceVolume);
       };
 
-      if (settings) applySettings(settings.get());
-
-      context.track(
-        context.hooks.on('settings:change', (payload) => {
-          applySettings(payload as GameSettings);
-        }),
-      );
+      // Watch fires immediately when the settings plugin already ran, and
+      // again on later provides; either way the current settings are applied
+      // exactly once at setup.
+      context.services.watch(SettingsServiceToken, (service: SettingsService) => {
+        applySettings(service.get());
+      });
+      context.hooks.on('settings:change', (payload) => {
+        applySettings(payload as GameSettings);
+      });
 
       // Browsers only allow audio after a user gesture.
       context.track(context.host.env.onFirstUserGesture(() => void audio.unlock().catch(() => {})));
 
       // The compiler turns audio.* opcodes into generic commands; these handlers
       // validate arguments at runtime because story data may be hand-written.
-      context.track(
-        context.commands.register('audio.bgm', async (raw) => {
-          const args = readArgs(raw as JsonValue);
-          const asset = readString(args.asset);
-          if (!asset) {
-            context.log.warn('audio.bgm: missing asset');
-            return;
-          }
-          const fadeMs = readNumber(args.fadeMs);
-          const loop = typeof args.loop === 'boolean' ? args.loop : undefined;
-          await audio
-            .playBgm(asset, {
-              ...(fadeMs === undefined ? {} : { fadeMs }),
-              ...(loop === undefined ? {} : { loop }),
-            })
-            .catch((error) => {
-              context.log.warn('audio.bgm failed', error);
-            });
-        }),
-      );
-
-      context.track(
-        context.commands.register('audio.se', async (raw) => {
-          const args = readArgs(raw as JsonValue);
-          const asset = readString(args.asset);
-          if (!asset) {
-            context.log.warn('audio.se: missing asset');
-            return;
-          }
-          const volume = readNumber(args.volume);
-          await audio
-            .playSe(asset, volume === undefined ? undefined : { volume })
-            .catch((error) => {
-              context.log.warn('audio.se failed', error);
-            });
-        }),
-      );
-
-      context.track(
-        context.commands.register('audio.voice', async (raw) => {
-          const args = readArgs(raw as JsonValue);
-          const asset = readString(args.asset);
-          if (!asset) {
-            context.log.warn('audio.voice: missing asset');
-            return;
-          }
-          await audio.playVoice(asset).catch((error) => {
-            context.log.warn('audio.voice failed', error);
+      // Registry disposers are collected automatically; only non-registry
+      // resources need an explicit track().
+      context.commands.register('audio.bgm', async (raw) => {
+        const args = readArgs(raw as JsonValue);
+        const asset = readString(args.asset);
+        if (!asset) {
+          context.log.warn('audio.bgm: missing asset');
+          return;
+        }
+        const fadeMs = readNumber(args.fadeMs);
+        const loop = typeof args.loop === 'boolean' ? args.loop : undefined;
+        await audio
+          .playBgm(asset, {
+            ...(fadeMs === undefined ? {} : { fadeMs }),
+            ...(loop === undefined ? {} : { loop }),
+          })
+          .catch((error) => {
+            context.log.warn('audio.bgm failed', error);
           });
-        }),
-      );
+      });
 
-      context.track(
-        context.commands.register('audio.stop', async (raw) => {
-          const args = readArgs(raw as JsonValue);
-          const channel = readString(args.channel);
-          const fadeMs = readNumber(args.fadeMs);
-          if (channel === 'bgm') {
-            await audio.stopBgm(fadeMs === undefined ? undefined : { fadeMs }).catch(() => {});
-          } else if (channel === 'se') {
-            audio.stopSe();
-          } else if (channel === 'voice') {
-            audio.stopVoice();
-          }
-        }),
-      );
+      context.commands.register('audio.se', async (raw) => {
+        const args = readArgs(raw as JsonValue);
+        const asset = readString(args.asset);
+        if (!asset) {
+          context.log.warn('audio.se: missing asset');
+          return;
+        }
+        const volume = readNumber(args.volume);
+        await audio.playSe(asset, volume === undefined ? undefined : { volume }).catch((error) => {
+          context.log.warn('audio.se failed', error);
+        });
+      });
+
+      context.commands.register('audio.voice', async (raw) => {
+        const args = readArgs(raw as JsonValue);
+        const asset = readString(args.asset);
+        if (!asset) {
+          context.log.warn('audio.voice: missing asset');
+          return;
+        }
+        await audio.playVoice(asset).catch((error) => {
+          context.log.warn('audio.voice failed', error);
+        });
+      });
+
+      context.commands.register('audio.stop', async (raw) => {
+        const args = readArgs(raw as JsonValue);
+        const channel = readString(args.channel);
+        const fadeMs = readNumber(args.fadeMs);
+        if (channel === 'bgm') {
+          await audio.stopBgm(fadeMs === undefined ? undefined : { fadeMs }).catch(() => {});
+        } else if (channel === 'se') {
+          audio.stopSe();
+        } else if (channel === 'voice') {
+          audio.stopVoice();
+        }
+      });
     },
     teardown() {
       backend?.dispose();

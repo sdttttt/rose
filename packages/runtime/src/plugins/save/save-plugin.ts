@@ -26,26 +26,20 @@ export function createSavePlugin(): Plugin {
         context.log,
       );
       const save = service;
-      context.track(context.services.provide(SaveServiceToken, save));
+      context.services.provide(SaveServiceToken, save);
       context.track(() => save.dispose());
 
-      context.track(
-        context.hooks.on('scene:enter', () => {
-          save.scheduleAuto();
-        }),
-      );
-      context.track(
-        context.hooks.on('choice:select', () => {
-          save.scheduleAuto();
-        }),
-      );
-      context.track(
-        context.hooks.on('say:show', () => {
-          sayCount += 1;
-          // Roughly every fifth line; scheduleAuto applies the actual debounce.
-          if (sayCount % 5 === 0) save.scheduleAuto();
-        }),
-      );
+      context.hooks.on('scene:enter', () => {
+        save.scheduleAuto();
+      });
+      context.hooks.on('choice:select', () => {
+        save.scheduleAuto();
+      });
+      context.hooks.on('say:show', () => {
+        sayCount += 1;
+        // Roughly every fifth line; scheduleAuto applies the actual debounce.
+        if (sayCount % 5 === 0) save.scheduleAuto();
+      });
       context.track(
         context.host.env.onVisibilityChange((hidden) => {
           save.flushOnHide(hidden);
