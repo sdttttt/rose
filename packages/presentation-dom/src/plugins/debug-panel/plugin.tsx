@@ -283,19 +283,17 @@ export function createDebugPanelPlugin(options: DebugPanelOptions): Plugin {
       const toggle = (): void => setOpen(!open);
 
       for (const event of LOGGED_EVENTS) {
-        context.track(
-          context.hooks.on(event, (payload: unknown) => {
-            appendLogEntry(logList, event, payload, logLimit, PAYLOAD_PREVIEW_LENGTH);
-            if (event === 'mode:change') modes = payload as RuntimeModes;
-            if (activeTab === 'state') {
-              renderActiveTab();
-            } else if (activeTab === 'log') {
-              logList.scrollTop = logList.scrollHeight;
-            } else if (event === 'mode:change') {
-              renderActiveTab();
-            }
-          }),
-        );
+        context.hooks.on(event, (payload: unknown) => {
+          appendLogEntry(logList, event, payload, logLimit, PAYLOAD_PREVIEW_LENGTH);
+          if (event === 'mode:change') modes = payload as RuntimeModes;
+          if (activeTab === 'state') {
+            renderActiveTab();
+          } else if (activeTab === 'log') {
+            logList.scrollTop = logList.scrollHeight;
+          } else if (event === 'mode:change') {
+            renderActiveTab();
+          }
+        });
       }
 
       if (debug) {

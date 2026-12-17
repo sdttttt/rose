@@ -443,16 +443,14 @@ export function createDefaultUiPlugin(): Plugin {
       modal.addEventListener('keydown', onModalKey);
 
       // Runtime events keep the quick bar and toasts in sync with the run.
-      context.track(
-        context.hooks.on('mode:change', (payload) => renderModes(payload as RuntimeModes)),
-      );
-      context.track(
-        context.hooks.on('story:start', () => {
-          quickbar.hidden = false;
-        }),
-      );
-      context.track(context.hooks.on('runtime:error', () => toast('运行时发生错误。')));
-      context.track(context.hooks.on('story:end', () => toast('故事告一段落。')));
+      // Hook/command/service disposers are collected automatically; only the
+      // DOM cleanup below needs an explicit track().
+      context.hooks.on('mode:change', (payload) => renderModes(payload as RuntimeModes));
+      context.hooks.on('story:start', () => {
+        quickbar.hidden = false;
+      });
+      context.hooks.on('runtime:error', () => toast('运行时发生错误。'));
+      context.hooks.on('story:end', () => toast('故事告一段落。'));
       context.track(() => {
         for (const timer of timers) clock.clearTimeout(timer);
         timers.clear();
