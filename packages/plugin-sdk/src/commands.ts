@@ -20,6 +20,16 @@ export interface CommandContext {
   readonly stage: StagePort;
   /** Waits using the host clock and respects the cancellation token. */
   wait(ms: number): Promise<void>;
+  /**
+   * Runs background work as a tracked task. The callback receives a signal
+   * aborted when the command's signal aborts (stop/restore/destroy), so the
+   * task settles deterministically instead of hanging the run loop. A handler
+   * that awaits its tasks therefore cannot deadlock stop/destroy: the abort
+   * chain settles the tasks, which settles the handler. Spawned promises that
+   * outlive the handler must go through `task()` — fire-and-forget async work
+   * is the anti-pattern behind the "handler must honor the signal" rule.
+   */
+  task<T>(run: (signal: CancellationToken) => T | Promise<T>): Promise<T>;
 }
 
 export type CommandHandler<A = JsonValue> = (

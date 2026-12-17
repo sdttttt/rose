@@ -152,8 +152,31 @@ export interface PluginContext {
   /** Aborted when the runtime is destroyed. */
   readonly signal: CancellationToken;
   readonly log: Logger;
-  /** Registers a cleanup function; cleaned up in reverse order on teardown. */
-  track(disposable: () => void): void;
+  /**
+   * Registers a cleanup function; cleaned up in reverse order on teardown.
+   * Disposables returned by `hooks.on` / `commands.register` /
+   * `services.provide` / `textTransforms.register` / `services.watch` are
+   * collected automatically, so `track` is only needed for other resources.
+   * Accepts async disposers; teardown awaits them.
+   */
+  track(disposable: () => void | Promise<void>): void;
+  /**
+   * Runs background work as a tracked task. The callback receives a signal
+   * aborted when this plugin's signal aborts (teardown/destroy), so the task
+   * can settle deterministically. Teardown waits for in-flight tasks (with a
+   * timeout) before running disposers. Tasks returned without being awaited
+   * still settle on abort; fire-and-forget async work outside `task()` is an
+   * anti-pattern — it cannot be cleaned up or joined.
+   */
+  task<T>(run: (signal: CancellationToken) => T | Promise<T>): Promise<T>;
+}
+
+/** Split dependency declaration for `Plugin.requires`. */
+export interface PluginRequires {
+  /** Hard dependencies: the plugin is skipped with a warning when missing. */
+  readonly required?: readonly ServiceToken<unknown>[];
+  /** Soft dependencies: never gate setup, only affect scheduling order. */
+  readonly optional?: readonly ServiceToken<unknown>[];
 }
 
 export interface Plugin {
@@ -173,14 +196,17 @@ export interface Plugin {
    */
   order?: number;
   /**
-   * Services that must exist before `setup()` runs. The host schedules the
-   * plugin after the plugins providing these tokens have set up (regardless
-   * of `order`); when no plugin or host option ever provides a required
-   * token, the plugin is skipped with a warning instead of failing the
-   * runtime. Declare hard dependencies only — optional capabilities stay
-   * `services.tryGet` with graceful degradation.
+   * Services this plugin depends on. Either a plain array (all hard
+   * dependencies) or a `{ required, optional }` object.
+   *
+   * Required tokens gate setup: the plugin is skipped with a warning when no
+   * plugin or host option ever provides them. Optional tokens never gate —
+   * they only affect scheduling: the plugin runs after the plugins providing
+   * its optional tokens when those are available, and still runs (last) when
+   * they never appear. Optional capabilities can also stay undeclared with
+   * `services.watch` / `services.tryGet` graceful degradation.
    */
-  requires?: readonly ServiceToken<unknown>[];
+  requires?: readonly ServiceToken<unknown>[] | PluginRequires;
   setup(context: PluginContext): void | Promise<void>;
   teardown?(): void | Promise<void>;
   /** Returns JSON data stored under this plugin id in save records. */

@@ -9,15 +9,31 @@ import type { GameSettings, HistoryEntry, SaveSlotInfo } from './state';
 import type { JsonValue } from './json';
 import type { DebugSnapshot } from './plugin';
 
-export interface ServiceToken<T> {
+/**
+ * Token identifying one service in the registry. The type parameter is a
+ * phantom: it exists so `createServiceToken<T>` can bind the service type to
+ * the token and `provide`/`get` can check values against it at the call
+ * site. Nothing reads it at runtime; there is deliberately no runtime value
+ * validation.
+ */
+export interface ServiceToken<_T = unknown> {
   readonly key: symbol;
   readonly name: string;
-  readonly __type?: T;
 }
 
 /** Creates a globally stable token. The name is used in error messages. */
 export function createServiceToken<T>(name: string): ServiceToken<T> {
   return { key: Symbol.for(`lp.service.${name}`), name };
+}
+
+/**
+ * Builds one `extraServices` entry with real type checking. The pair type is
+ * erased (heterogeneous tokens cannot share a typed element), but the helper
+ * pins `value` to the token's type at the construction site, so a mismatched
+ * value fails to compile instead of silently entering the registry.
+ */
+export function servicePair<T>(token: ServiceToken<T>, value: T): [ServiceToken<unknown>, unknown] {
+  return [token, value];
 }
 
 export interface ServiceRegistry {
@@ -26,6 +42,15 @@ export interface ServiceRegistry {
   /** Throws when the service is missing. */
   get<T>(token: ServiceToken<T>): T;
   tryGet<T>(token: ServiceToken<T>): T | undefined;
+  /**
+   * Notified when the service becomes available. The listener fires
+   * immediately with the current value when the service already exists, and
+   * again on each later provide. Listeners run synchronously inside `provide`
+   * and must be cheap; they must not call back into the same registry
+   * (provide/get inside a listener is forbidden). Listener errors are logged,
+   * never thrown into the provider.
+   */
+  watch<T>(token: ServiceToken<T>, listener: (value: T) => void): () => void;
 }
 
 /** Public save/load API exposed to plugins and UI. */
